@@ -425,7 +425,7 @@
     const left = 92; const right = 836; const top = 40; const bottom = 486;
     const xFor = temp => left + (Math.log10(40000) - Math.log10(temp)) / (Math.log10(40000) - Math.log10(2500)) * (right - left);
     const yFor = lum => bottom - (Math.log10(lum) + 3) / 9 * (bottom - top);
-    const grid = [-2, 0, 2, 4, 6].map(lum => `<g><line x1="${left}" y1="${yFor(lum)}" x2="${right}" y2="${yFor(lum)}" stroke="#332940" stroke-width="1"/><text x="${left - 14}" y="${yFor(lum) + 4}" text-anchor="end" fill="#9b90aa" font-size="12">10^${lum}</text></g>`).join('');
+    const grid = [-2, 0, 2, 4, 6].map(exponent => { const y = yFor(10 ** exponent); return `<g><line x1="${left}" y1="${y}" x2="${right}" y2="${y}" stroke="#332940" stroke-width="1"/><text x="${left - 14}" y="${y + 4}" text-anchor="end" fill="#9b90aa" font-size="12">10^${exponent}</text></g>`; }).join('');
     const verticals = [30000, 10000, 6000, 4000, 3000].map(temp => `<g><line x1="${xFor(temp)}" y1="${top}" x2="${xFor(temp)}" y2="${bottom}" stroke="#2b2238"/><text x="${xFor(temp)}" y="${bottom + 26}" text-anchor="middle" fill="#8d8299" font-size="11">${temp >= 10000 ? `${temp / 1000}k` : temp}</text></g>`).join('');
     const sequence = `<path d="M${xFor(28000)},${yFor(60000)} L${xFor(10000)},${yFor(100)} L${xFor(6000)},${yFor(1.2)} L${xFor(3200)},${yFor(.02)}" fill="none" stroke="#6f5f8c" stroke-opacity=".35" stroke-width="14"/>`;
     const occupied = [{ x: xFor(9000) - 30, y: yFor(30000) - 30, w: 120, h: 40 }, { x: left, y: bottom + 40, w: right - left, h: 48 }];
