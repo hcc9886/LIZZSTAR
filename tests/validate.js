@@ -133,7 +133,7 @@ publicSources.forEach(file => {
 });
 for (const match of index.matchAll(/<(?:script|link)[^>]+(?:src|href)="([^"]+)"/g)) {
   const resource = match[1];
-  if (/^(https?:|#)/.test(resource)) continue;
+  if (/^(https?:|data:|#)/.test(resource)) continue;
   if (!fs.existsSync(path.join(root, resource))) errors.push(`HTML 资源不存在：${resource}`);
 }
 const astroFile = path.join(root, 'js/astro.js');
