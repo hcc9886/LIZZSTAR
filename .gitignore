@@ -1,0 +1,9 @@
+.DS_Store
+.screenshots/
+.trae/
+.trae-html-share-packages/
+node_modules/
+__pycache__/
+*.log
+.env
+.env.*

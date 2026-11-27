@@ -1,0 +1,859 @@
+(() => {
+  'use strict';
+  const DATA = Object.assign({ stars: [], constellations: [], cultures: [], seasons: {}, lessons: [], lessonLevels: [], glossary: [], articles: [], quotes: [], photographyGuides: [], photographyBasics: { checklist: [] }, deepSky: [], starNames: [], mnemonics: [], starWishes: [] }, window.LIZZSTAR_DATA || {});
+  const { $, $$, escapeHTML, pick, choose, formatNumber, readStore, writeStore, toast } = LIZZ;
+  const A = LIZZ_ASTRO;
+  const state = {
+    constellation: 'all', mapPage: 0, mapStar: null, constellationQuery: '', constellationLimit: 24,
+    season: 'spring', culture: 'china', path: 'beginner', lab: 'spectrum', photo: 'milky-way',
+    selectedLesson: null, lessonDepth: 'intuitive', quizAnswers: {},
+    favorites: new Set(readStore('lizzstar-favorites', [])),
+    progress: new Set(readStore('lizzstar-progress', [])),
+    glossaryQuery: '', glossaryCategory: 'all', glossaryLimit: 24,
+    mnemonicIndex: 0, mnemonicFlipped: false, wishOffset: 0,
+    currentSection: 'home', searchResults: []
+  };
+  let lastDialogFocus = null;
+
+  function section(id) { document.getElementById(id)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
+  function byId(list, id) { return list.find(item => item.id === id); }
+  function listPair(object, key, ordered = false) {
+    const values = LIZZ.language === 'en' && object[`${key}En`] ? object[`${key}En`] : object[key] || [];
+    return values.length ? `<${ordered ? 'ol' : 'ul'}>${values.map(value => `<li>${escapeHTML(value)}</li>`).join('')}</${ordered ? 'ol' : 'ul'}>` : '';
+  }
+  function emptyContent(message) { return `<div class="empty-state">${escapeHTML(message || choose('此部分内容未能载入，请检查本地数据文件。', 'This content could not be loaded. Check the local data files.'))}</div>`; }
+
+  /* 通用档案对话框与可返回的 Hash 地址 */
+  function showDialog(html) {
+    const dialog = $('#star-dialog');
+    if (!dialog.open) lastDialogFocus = document.activeElement;
+    $('#dialog-content').innerHTML = html;
+    dialog.scrollTop = 0;
+    if (!dialog.open) dialog.showModal();
+    const heading = $('h2', dialog);
+    if (heading) { heading.tabIndex = -1; heading.focus(); } else $('#dialog-close').focus();
+  }
+  function dialogHeader(kicker, title, subtitle) {
+    return `<header class="dialog-header"><p class="mini-label">${escapeHTML(kicker)}</p><h2>${escapeHTML(title)}</h2><div class="latin-name">${escapeHTML(subtitle || '')}</div></header>`;
+  }
+  function dialogSection(title, content) { return content ? `<section class="dialog-section"><h3>${escapeHTML(title)}</h3>${content}</section>` : ''; }
+  function navigate(type, id) {
+    const hash = type ? `#${type}/${encodeURIComponent(id)}` : '#home';
+    if (location.hash === hash) handleRoute(); else location.hash = hash;
+  }
+  function handleRoute() {
+    const raw = decodeURIComponent(location.hash.slice(1));
+    const [type, id] = raw.split('/');
+    const routes = {
+      star: id => openStarDialog(id), constellation: id => openConstellationDialog(id),
+      term: id => openTermDialog(id), article: id => openArticleDialog(id), deepsky: id => openDeepSkyDialog(id), lesson: id => openLesson(id),
+      mnemonic: id => openMnemonic(Number(id), true),
+      quote: id => openQuote(id), wish: id => openStarWish(id),
+      photo: id => { state.photo = id; renderPhotography(); section('photography'); },
+      lab: id => { selectLab(id); section('physics'); }
+    };
+    if (type && id && routes[type]) { routes[type](id); return; }
+    if ($('#star-dialog').open) $('#star-dialog').close();
+    const target = document.getElementById(type || 'home');
+    if (target) { state.currentSection = type || 'home'; }
+  }
+
+  /* 星座与亮星 */
+  function miniConstellationSVG(constellation) {
+    if (!constellation.stars?.length) return `<svg viewBox="0 0 200 115" aria-hidden="true"><circle cx="100" cy="54" r="3" fill="#ffe7c6"/><circle cx="100" cy="54" r="22" fill="none" stroke="#b9ade8" stroke-opacity=".35"/><path d="M20 82Q100 25 180 76M36 92Q100 54 166 88" fill="none" stroke="#b4945f" stroke-width=".5" opacity=".45"/><circle cx="55" cy="56" r="1.3" fill="#d7e5f7"/><circle cx="146" cy="39" r="1.6" fill="#d7e5f7"/></svg>`;
+    const point = id => constellation.stars.find(star => star.id === id);
+    const lines = (constellation.lines || []).map(pair => {
+      const a = point(pair[0]); const b = point(pair[1]);
+      return a && b ? `<line x1="${a.x * 2}" y1="${a.y * 1.15}" x2="${b.x * 2}" y2="${b.y * 1.15}" stroke="#788ba8" stroke-width=".65" opacity=".65"/>` : '';
+    }).join('');
+    const stars = constellation.stars.map(star => `<circle cx="${star.x * 2}" cy="${star.y * 1.15}" r="${star.starId ? 2.2 : 1.25}" fill="${star.starId ? '#ffe3aa' : '#d7e5f7'}"/>`).join('');
+    return `<svg viewBox="0 0 200 115" aria-hidden="true">${lines}${stars}</svg>`;
+  }
+
+  function renderFacts() {
+    $('#fact-constellations').textContent = DATA.constellations.length;
+    $('#fact-lessons').textContent = DATA.lessons.length;
+    $('#fact-terms').textContent = DATA.glossary.length;
+    $('#fact-guides').textContent = DATA.photographyGuides.length;
+    $('#star-archive-title').textContent = choose(
+      `${DATA.stars.length} 颗精选亮星深档案`,
+      `${DATA.stars.length} featured bright-star profiles`
+    );
+  }
+
+  function renderDaily() {
+    const container = $('#daily-card');
+    if (!DATA.constellations.length) { container.innerHTML = emptyContent(); return; }
+    const now = new Date();
+    const day = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000);
+    const item = DATA.constellations[day % DATA.constellations.length];
+    container.innerHTML = `<span class="daily-date">${choose('每日一星座', 'CONSTELLATION OF THE DAY')} · ${new Intl.DateTimeFormat(LIZZ.language === 'en' ? 'en-US' : 'zh-CN', { month: 'long', day: 'numeric' }).format(now)}</span><h2>${escapeHTML(pick(item, 'name'))}</h2><div class="daily-latin">${escapeHTML(item.latin)}</div><div class="daily-figure">${miniConstellationSVG(item)}</div><p>${escapeHTML(pick(item, 'feature'))}</p><button class="daily-link text-button" type="button" data-open-constellation="${item.id}">${choose('打开完整星座档案', 'Open constellation profile')}</button>`;
+  }
+
+  const canvas = $('#sky-map');
+  const context = canvas?.getContext('2d');
+  let hitPoints = [];
+  const diagramConstellations = () => DATA.constellations.filter(item => item.stars?.length);
+  function drawBackgroundStars(width, height) {
+    if (!context) return;
+    for (let i = 0; i < 125; i++) {
+      const x = (Math.sin(i * 91.17) * .5 + .5) * width;
+      const y = (Math.sin(i * 47.31 + 2) * .5 + .5) * height;
+      context.fillStyle = `rgba(205,220,241,${.1 + (i % 5) * .045})`;
+      context.beginPath(); context.arc(x, y, i % 13 === 0 ? 1.25 : .65, 0, Math.PI * 2); context.fill();
+    }
+  }
+  function constellationPosition(index, star, layout) {
+    if (state.constellation !== 'all') return { x: layout.margin + star.x / 100 * layout.innerWidth, y: layout.top + star.y / 57 * layout.innerHeight };
+    const cellWidth = layout.width / layout.columns;
+    const column = index % layout.columns;
+    const row = Math.floor(index / layout.columns);
+    return { x: column * cellWidth + 16 + star.x / 100 * (cellWidth - 32), y: row * layout.cellHeight + 22 + star.y / 57 * (layout.cellHeight - 64) };
+  }
+  function renderMapPagination(totalPages) {
+    const pager = $('#map-pagination');
+    if (!pager) return;
+    if (state.constellation !== 'all' || totalPages <= 1) { pager.hidden = true; pager.innerHTML = ''; return; }
+    pager.hidden = false;
+    pager.innerHTML = `<button class="button button-ghost" type="button" data-map-page="${state.mapPage - 1}" ${state.mapPage === 0 ? 'disabled' : ''}>← ${choose('上一页', 'Previous')}</button><span>${choose(`示意图 ${state.mapPage + 1} / ${totalPages} 页`, `Diagram page ${state.mapPage + 1} of ${totalPages}`)}</span><button class="button button-ghost" type="button" data-map-page="${state.mapPage + 1}" ${state.mapPage >= totalPages - 1 ? 'disabled' : ''}>${choose('下一页', 'Next')} →</button>`;
+  }
+  function renderMap() {
+    if (!context || !canvas) return;
+    const width = Math.max(300, Math.round(canvas.clientWidth || 1000));
+    const columns = width < 560 ? 2 : width < 820 ? 3 : 4;
+    const pageSize = columns * 2;
+    const diagrams = diagramConstellations();
+    const totalPages = Math.max(1, Math.ceil(diagrams.length / pageSize));
+    state.mapPage = Math.min(Math.max(0, state.mapPage), totalPages - 1);
+    const selected = state.constellation !== 'all';
+    const visible = selected ? diagrams.filter(item => item.id === state.constellation) : diagrams.slice(state.mapPage * pageSize, (state.mapPage + 1) * pageSize);
+    const rows = selected ? 1 : Math.max(1, Math.ceil(visible.length / columns));
+    const cellHeight = width < 560 ? 205 : 220;
+    const height = selected ? Math.max(380, Math.min(620, width * .66)) : rows * cellHeight;
+    const ratio = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    const gradient = context.createRadialGradient(width / 2, height / 2, 10, width / 2, height / 2, Math.max(width, height) * .7);
+    gradient.addColorStop(0, '#1c1831'); gradient.addColorStop(1, '#090816');
+    context.fillStyle = gradient; context.fillRect(0, 0, width, height);
+    drawBackgroundStars(width, height); hitPoints = [];
+    const layout = { width, height, columns, cellHeight, margin: width * .08, top: 70, innerWidth: width * .84, innerHeight: height - 132 };
+    const occupied = [];
+    const overlaps = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    visible.forEach((item, visibleIndex) => {
+      const positions = {};
+      item.stars.forEach(star => { positions[star.id] = constellationPosition(visibleIndex, star, layout); });
+      context.strokeStyle = selected ? 'rgba(185,173,232,.72)' : 'rgba(147,135,181,.42)';
+      context.lineWidth = selected ? 1.4 : .9;
+      item.lines.forEach(pair => { const a = positions[pair[0]]; const b = positions[pair[1]]; if (!a || !b) return; context.beginPath(); context.moveTo(a.x, a.y); context.lineTo(b.x, b.y); context.stroke(); });
+      item.stars.forEach(star => {
+        const p = positions[star.id]; const major = Boolean(star.starId);
+        const radius = selected ? (major ? 5.5 : 3) : (major ? 3.2 : 1.7);
+        context.fillStyle = major ? '#fff0c8' : '#d5e4f7'; context.beginPath(); context.arc(p.x, p.y, radius, 0, Math.PI * 2); context.fill();
+        hitPoints.push({ x: p.x, y: p.y, star, constellation: item });
+      });
+      const cellWidth = width / columns;
+      const centerX = selected ? width / 2 : (visibleIndex % columns) * cellWidth + cellWidth / 2;
+      const labelY = selected ? height - 24 : Math.floor(visibleIndex / columns) * cellHeight + cellHeight - 14;
+      context.textAlign = 'center'; context.fillStyle = '#edc59c'; context.font = `${selected ? 17 : 14}px "Songti SC",serif`;
+      const title = selected ? `${pick(item, 'name')} · ${item.latin}` : `${pick(item, 'name')} · ${item.abbr}`;
+      context.fillText(title, centerX, labelY);
+      const titleWidth = context.measureText(title).width;
+      occupied.push({ x: centerX - titleWidth / 2 - 4, y: labelY - 17, w: titleWidth + 8, h: 23 });
+      if (!selected) return;
+      const candidates = [[12, -10, 'left'], [-12, -10, 'right'], [12, 16, 'left'], [-12, 16, 'right'], [0, -25, 'middle'], [0, 27, 'middle']];
+      context.font = '12px sans-serif';
+      item.stars.filter(star => star.starId).forEach(star => {
+        const p = positions[star.id]; const profile = byId(DATA.stars, star.starId); const text = profile ? pick(profile, 'name') : pick(star, 'name');
+        const textWidth = context.measureText(text).width; let chosen = null;
+        for (const [dx, dy, anchor] of candidates) {
+          const box = { x: anchor === 'left' ? p.x + dx : anchor === 'right' ? p.x + dx - textWidth : p.x + dx - textWidth / 2, y: p.y + dy - 12, w: textWidth + 4, h: 18 };
+          if (box.x < 4 || box.x + box.w > width - 4 || box.y < 4 || box.y + box.h > height - 4 || occupied.some(item => overlaps(box, item))) continue;
+          chosen = { dx, dy, anchor, box }; break;
+        }
+        if (!chosen) return;
+        occupied.push(chosen.box);
+        const tx = chosen.anchor === 'left' ? p.x + chosen.dx : chosen.anchor === 'right' ? p.x + chosen.dx : p.x + chosen.dx;
+        const ty = p.y + chosen.dy;
+        context.strokeStyle = 'rgba(185,173,232,.55)'; context.lineWidth = .8; context.beginPath(); context.moveTo(p.x, p.y); context.lineTo(tx, ty - 4); context.stroke();
+        context.fillStyle = 'rgba(237,226,202,.94)'; context.textAlign = chosen.anchor; context.fillText(text, tx, ty);
+      });
+      context.textAlign = 'left';
+    });
+    renderMapPagination(totalPages);
+  }
+  function nearestPoint(event) {
+    const rect = canvas.getBoundingClientRect();
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+    let nearest = null; let distance = 22;
+    hitPoints.forEach(point => { const current = Math.hypot(point.x - x, point.y - y); if (current < distance) { nearest = point; distance = current; } });
+    return nearest;
+  }
+  function renderConstellationFilters() {
+    $('#constellation-filters').innerHTML = [`<button class="filter-chip ${state.constellation === 'all' ? 'active' : ''}" data-id="all" type="button">${choose('认星图总览', 'All diagrams')}</button>`, ...diagramConstellations().map(item => `<button class="filter-chip ${state.constellation === item.id ? 'active' : ''}" data-id="${item.id}" type="button">${escapeHTML(pick(item, 'name'))}</button>`)].join('');
+  }
+  function renderMapDetail() {
+    const container = $('#map-detail');
+    if (state.constellation === 'all') {
+      container.innerHTML = `<p class="mini-label">HOW TO READ THE SKY</p><h3>${choose('先寻找最亮的星', 'Begin with an anchor star')}</h3><p class="latin-name">Begin with an anchor star</p><p>${choose(`星座是现代天球区域，连线只是帮助辨认的图案。这里提供 ${diagramConstellations().length} 个认星示意图；全部 ${DATA.constellations.length} 个星座可在下方完整目录阅读。`, `Constellations are celestial regions; lines are recognition aids. This atlas includes ${diagramConstellations().length} diagrams, while all ${DATA.constellations.length} profiles are available below.`)}</p><div class="detail-rule"></div><p class="finding-tip">${choose('推荐起点：冬季先找天狼星与猎户座，夏季先找织女星、牛郎星和天津四。', 'Start with Sirius and Orion in winter, or Vega, Altair and Deneb in summer.')}</p><button class="button button-ghost" type="button" data-open-star="sirius">${choose('从天狼星开始', 'Start with Sirius')}</button>`;
+      return;
+    }
+    const item = byId(DATA.constellations, state.constellation);
+    if (!item) return;
+    container.innerHTML = `<p class="mini-label">CONSTELLATION FILE</p><h3>${escapeHTML(pick(item, 'name'))}</h3><p class="latin-name">${escapeHTML(item.latin)}</p><p>${escapeHTML(pick(item, 'feature'))}</p><div class="map-facts"><div><span>${choose('常见观察季', 'Season')}</span><strong>${escapeHTML(pick(item, 'season'))}</strong></div><div><span>${choose('优先方位', 'Direction')}</span><strong>${escapeHTML(pick(item, 'mainDirection'))}</strong></div><div><span>${choose('国际名称', 'Latin name')}</span><strong>${escapeHTML(item.latin)}</strong></div><div><span>${choose('缩写', 'Abbreviation')}</span><strong>${escapeHTML(item.abbr)}</strong></div></div><p class="finding-tip">${escapeHTML(pick(item, 'finding'))}</p><button class="button button-primary" type="button" data-open-constellation="${item.id}">${choose('阅读完整星座档案', 'Read full constellation profile')}</button>`;
+  }
+  function selectConstellation(id, scroll = false) {
+    if (id !== 'all' && !byId(diagramConstellations(), id)) { navigate('constellation', id); return; }
+    state.constellation = id; state.mapPage = 0; state.mapStar = null;
+    renderConstellationFilters(); renderMap(); renderMapDetail();
+    if (scroll) section('atlas');
+  }
+  function renderConstellationGrid() {
+    const q = state.constellationQuery.toLowerCase();
+    const matches = DATA.constellations.filter(item => `${item.name}${item.nameEn}${item.latin}${item.abbr}${pick(item, 'feature')}`.toLowerCase().includes(q));
+    const visible = matches.slice(0, state.constellationLimit);
+    $('#constellation-grid').innerHTML = visible.length ? visible.map(item => `<button class="constellation-card" type="button" data-open-constellation="${item.id}"><span class="constellation-abbr">${escapeHTML(item.abbr)}</span><h4>${escapeHTML(pick(item, 'name'))}</h4><span class="star-latin">${escapeHTML(item.latin)}</span><p>${escapeHTML(pick(item, 'feature'))}</p><small>${escapeHTML(pick(item, 'season'))} · ${formatNumber(item.area)} ${choose('平方度', 'sq. deg.')}</small></button>`).join('') : emptyContent(choose('没有匹配的星座。试试拉丁名、缩写或中文名。', 'No constellation matches. Try a Chinese or Latin name, or an abbreviation.'));
+    $('#constellation-count').textContent = choose(`${matches.length} / ${DATA.constellations.length} 个星座`, `${matches.length} / ${DATA.constellations.length} constellations`);
+    $('#constellation-more').hidden = state.constellationLimit >= matches.length;
+  }
+  function renderStarGrid(filter = $('#star-filter').value || '') {
+    const query = filter.trim().toLowerCase();
+    const stars = DATA.stars.filter(star => `${star.name}${star.nameEn}${star.latin}${star.constellation}${star.constellationEn}${pick(star, 'feature')}`.toLowerCase().includes(query));
+    $('#star-grid').innerHTML = stars.length ? stars.map(star => `<button class="star-card" type="button" data-open-star="${star.id}"><span class="star-card-top"><span>${escapeHTML(pick(star, 'constellation'))}</span><span>${choose('视星等', 'Mag.')} ${escapeHTML(star.magnitudeText || star.magnitude)}</span></span><h4>${escapeHTML(pick(star, 'name'))}</h4><span class="star-latin">${escapeHTML(star.latin)}</span><p>${escapeHTML(pick(star, 'feature'))}</p><span class="star-arrow" aria-hidden="true">↗</span></button>`).join('') : emptyContent(choose('没有找到匹配的恒星。', 'No matching stars found.'));
+  }
+  function renderStarNames() {
+    const stars = DATA.stars.filter(star => star.nameOrigin).slice(0, 16);
+    $('#star-names-body').innerHTML = stars.map(star => `<tr><td>${escapeHTML(pick(star, 'name'))}</td><td>${escapeHTML(star.latin)}</td><td colspan="2">${escapeHTML(pick(star, 'nameOrigin'))}</td></tr>`).join('');
+  }
+
+  function openConstellationDialog(id) {
+    const item = byId(DATA.constellations, id);
+    if (!item) { toast(choose('未找到这个星座。', 'Constellation not found.')); return; }
+    const index = DATA.constellations.indexOf(item);
+    const previous = DATA.constellations[(index - 1 + DATA.constellations.length) % DATA.constellations.length];
+    const next = DATA.constellations[(index + 1) % DATA.constellations.length];
+    showDialog(`${dialogHeader(`CONSTELLATION ${String(index + 1).padStart(2, '0')} / ${DATA.constellations.length}`, pick(item, 'name'), `${item.latin} · ${item.genitive}`)}<div class="dialog-stats"><div><span>${choose('IAU 缩写', 'IAU abbreviation')}</span><strong>${escapeHTML(item.abbr)}</strong></div><div><span>${choose('面积', 'Area')}</span><strong>${formatNumber(item.area)} ${choose('平方度', 'sq. deg.')}</strong></div><div><span>${choose('天区与观察季', 'Region and season')}</span><strong>${escapeHTML(pick(item, 'hemisphere'))} · ${escapeHTML(pick(item, 'season'))}</strong></div></div>${dialogSection(choose('形态与辨认', 'Pattern and recognition'), `<p>${escapeHTML(pick(item, 'feature'))}</p><p>${escapeHTML(pick(item, 'finding'))}</p>`)}${dialogSection(choose('科学档案', 'Scientific profile'), `<p>${escapeHTML(pick(item, 'science'))}</p>`)}${dialogSection(choose('历史与文化', 'History and culture'), `<p>${escapeHTML(pick(item, 'story'))}</p>`)}<p class="fine-print">${choose('资料线索', 'Sources')}：${escapeHTML((item.sources || []).join(' · '))}</p><div class="dialog-actions">${item.stars?.length ? `<button class="button button-primary" data-show-diagram="${item.id}" type="button">${choose('查看认星示意', 'View recognition diagram')}</button>` : ''}<button class="button button-ghost" data-open-constellation="${previous.id}" type="button">← ${escapeHTML(pick(previous, 'name'))}</button><button class="button button-ghost" data-open-constellation="${next.id}" type="button">${escapeHTML(pick(next, 'name'))} →</button></div>`);
+  }
+
+  function openStarDialog(id) {
+    const star = byId(DATA.stars, id);
+    if (!star) { toast(choose('未找到这颗恒星。', 'Star not found.')); return; }
+    const favorite = state.favorites.has(id);
+    const terms = (star.termIds || []).map(byId.bind(null, DATA.glossary)).filter(Boolean);
+    const lessons = (star.lessonIds || []).map(byId.bind(null, DATA.lessons)).filter(Boolean).slice(0, 4);
+    showDialog(`${dialogHeader(`STELLAR ARCHIVE · ${pick(star, 'constellation')}`, pick(star, 'name'), star.latin)}<div class="dialog-stats"><div><span>${choose('视星等', 'Apparent magnitude')}</span><strong>${escapeHTML(pick(star, 'magnitudeText') || star.magnitude)}</strong></div><div><span>${choose('距离', 'Distance')}</span><strong>${escapeHTML(pick(star, 'distance'))}</strong></div><div><span>${choose('光谱 / 类型', 'Spectrum / type')}</span><strong>${escapeHTML(star.spectral)} · ${escapeHTML(pick(star, 'type'))}</strong></div></div><div class="coordinate-line">J2000 · RA ${Number(star.ra).toFixed(4)} h · Dec ${Number(star.dec).toFixed(4)}°</div>${dialogSection(choose('如何辨认', 'How to find it'), `<p>${escapeHTML(pick(star, 'feature'))}</p>`)}${dialogSection(choose('名称的旅行', 'Journey of the name'), `<p>${escapeHTML(pick(star, 'nameOrigin'))}</p>`)}${dialogSection(choose('文化故事', 'Cultural stories'), `<p>${escapeHTML(pick(star, 'culture'))}</p>`)}${dialogSection(choose('物理档案', 'Physical profile'), `<p>${escapeHTML(pick(star, 'physics'))}</p>`)}${dialogSection(choose('演化与归宿', 'Evolution and future'), `<p>${escapeHTML(pick(star, 'evolution'))}</p>`)}${dialogSection(choose('常见误区', 'Common misconception'), `<p>${escapeHTML(pick(star, 'misconception'))}</p>`)}${terms.length ? dialogSection(choose('读懂相关术语', 'Related terminology'), `<div class="related-chips">${terms.map(term => `<button data-open-term="${term.id}" type="button">${escapeHTML(LIZZ.language === 'en' ? term.en : term.term)}</button>`).join('')}</div>`) : ''}${lessons.length ? dialogSection(choose('继续系统学习', 'Continue learning'), `<div class="related-chips">${lessons.map(lesson => `<button data-open-lesson="${lesson.id}" type="button">${escapeHTML(pick(lesson, 'title'))}</button>`).join('')}</div>`) : ''}<p class="fine-print">${choose('资料线索', 'Sources')}：${escapeHTML((star.sources || []).join(' · '))}</p><div class="dialog-actions"><button class="button button-primary" type="button" data-favorite="${star.id}">${favorite ? choose('已收藏 · 点击移除', 'Saved · remove') : choose('收藏这颗恒星', 'Save this star')}</button><button class="button button-ghost" type="button" data-open-constellation="${star.constellationId}">${choose('阅读所属星座', 'Open constellation')}</button></div>`);
+  }
+
+  /* 四季与文化 */
+  function renderSeason() {
+    const season = DATA.seasons[state.season];
+    if (!season) { $('#season-info').innerHTML = emptyContent(); return; }
+    const time = $('#season-time').value;
+    $$('#season-tabs button').forEach(button => button.classList.toggle('active', button.dataset.season === state.season));
+    $('#season-chart-title').textContent = `${pick(season, 'name')} · ${pick(season, 'months')}`;
+    const points = Object.fromEntries(season.diagram.stars.map(star => [star.id, star]));
+    const lines = season.diagram.lines.map(pair => { const a = points[pair[0]]; const b = points[pair[1]]; return a && b ? `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#8c7da8" stroke-width=".22" opacity=".75"/>` : ''; }).join('');
+    const stars = season.diagram.stars.map(star => `<g><circle cx="${star.x}" cy="${star.y}" r="${star.major ? 1.05 : .52}" fill="${star.major ? '#ffe4ae' : '#d6e4f6'}"/>${star.major ? `<text x="${star.x + 1.8}" y="${star.y - 1.5}" fill="#dce6f2" font-size="2.25">${escapeHTML(pick(star, 'name'))}</text>` : ''}</g>`).join('');
+    $('#season-chart').innerHTML = `${lines}${stars}<path d="M5 84Q50 58 95 84" fill="none" stroke="#b08f5c" stroke-width=".2" stroke-dasharray="1 1" opacity=".5"/>`;
+    $('#season-info').innerHTML = `<p class="mini-label">${escapeHTML(pick(season, 'months'))} · NORTHERN MID-LATITUDES</p><h3>${escapeHTML(pick(season, 'name'))}</h3><div class="season-subtitle">${escapeHTML(pick(season, 'subtitle'))}</div><p>${escapeHTML(pick(season, 'description'))}</p><div class="time-guide"><strong>${time === '24' ? '00:00' : time + ':00'}:</strong> ${escapeHTML((LIZZ.language === 'en' ? season.timeGuidesEn : season.timeGuides)?.[time] || season.timeGuides[time])}</div><div class="target-list">${season.targets.map(target => `<article class="target-item"><div><h4>${escapeHTML(pick(target, 'name'))}</h4><span class="direction">${escapeHTML(pick(target, 'direction'))}</span></div><p>${escapeHTML(pick(target, 'feature'))}</p><small>${escapeHTML(pick(target, 'anchor'))}</small></article>`).join('')}</div>${listPair(season, 'tips')}`;
+  }
+  function renderSeasonTable() {
+    $('#season-table').innerHTML = Object.values(DATA.seasons).map(season => `<tr><td>${escapeHTML(pick(season, 'name'))}<br><small>${escapeHTML(pick(season, 'months'))}</small></td><td>${season.targets.slice(0, 2).map(target => escapeHTML(pick(target, 'direction'))).join('；')}</td><td>${season.targets.slice(0, 2).map(target => escapeHTML(pick(target, 'anchor'))).join('；')}</td><td>${escapeHTML(pick(season, 'subtitle'))}</td></tr>`).join('');
+  }
+  /* 星语助记：可翻面的记忆卡与每日星愿 */
+  function renderMnemonicDeck() {
+    const list = DATA.mnemonics || [];
+    if (!list.length) { $('#mnemonic-title').textContent = choose('助记卡未能载入', 'Memory cards could not load'); $('#mnemonic-phrase').textContent = ''; return; }
+    state.mnemonicIndex = ((state.mnemonicIndex % list.length) + list.length) % list.length;
+    const item = list[state.mnemonicIndex];
+    $('#mnemonic-progress').textContent = `${state.mnemonicIndex + 1} / ${list.length}`;
+    $('#mnemonic-topic').textContent = pick(item, 'topic');
+    $('#mnemonic-title').textContent = pick(item, 'title');
+    $('#mnemonic-phrase').textContent = pick(item, 'phrase');
+    $('#mnemonic-explain').textContent = pick(item, 'explain');
+    $('#mnemonic-card').classList.toggle('flipped', state.mnemonicFlipped);
+    $('#mnemonic-card').setAttribute('aria-label', state.mnemonicFlipped
+      ? choose(`翻回正面：${pick(item, 'title')}`, `Flip back: ${pick(item, 'title')}`)
+      : choose(`点击查看“${pick(item, 'title')}”的解释`, `Read the explanation for “${pick(item, 'title')}”`));
+    $('#mnemonic-card').setAttribute('aria-pressed', String(state.mnemonicFlipped));
+    $('#mnemonic-flip').textContent = state.mnemonicFlipped ? choose('翻回正面', 'Flip back') : choose('翻面看解释', 'Flip for explanation');
+    $('#mnemonic-open').hidden = !(item.linkType && item.linkId);
+    $('#mnemonic-open').textContent = `${choose('打开对应档案', 'Open linked profile')} ↗`;
+  }
+  function renderMnemonicGrid() {
+    const list = DATA.mnemonics || [];
+    $('#mnemonic-grid').innerHTML = list.length ? list.map((item, index) => `<button class="mnemonic-chip ${index === state.mnemonicIndex ? 'active' : ''}" type="button" data-open-mnemonic="${index}"><span>${escapeHTML(pick(item, 'topic'))}</span><h4>${escapeHTML(pick(item, 'title'))}</h4><p>${escapeHTML(pick(item, 'phrase'))}</p></button>`).join('') : emptyContent(choose('助记卡没有载入。', 'Memory cards did not load.'));
+  }
+  function wishDay() {
+    return Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0)) / 86400000);
+  }
+  function renderStarWish() {
+    const wishes = DATA.starWishes || [];
+    if (!wishes.length) { $('#wish-text').textContent = choose('今日星愿未能载入。', 'Today’s wish could not load.'); $('#wish-source').textContent = ''; return; }
+    const index = ((wishDay() + state.wishOffset) % wishes.length + wishes.length) % wishes.length;
+    const wish = wishes[index];
+    $('#wish-text').textContent = pick(wish, 'text');
+    $('#wish-source').textContent = pick(wish, 'source');
+    $('#wish-title').textContent = choose('今日星愿', 'Today’s star wish');
+  }
+  function openStarWish(id) {
+    const wishes = DATA.starWishes || [];
+    const index = wishes.findIndex(item => item.id === id);
+    if (index >= 0) state.wishOffset = index - wishDay();
+    renderStarWish();
+    section('mnemonics');
+  }
+  function renderMnemonics() { renderMnemonicDeck(); renderMnemonicGrid(); renderStarWish(); }
+  function openMnemonic(index, scroll = true) {
+    state.mnemonicIndex = Number.isFinite(index) ? index : 0;
+    state.mnemonicFlipped = false;
+    renderMnemonicDeck();
+    renderMnemonicGrid();
+    if (scroll) section('mnemonics');
+  }
+  function openMnemonicLink() {
+    const item = (DATA.mnemonics || [])[state.mnemonicIndex];
+    if (!item?.linkType || !item?.linkId) { toast(choose('这张卡片没有关联档案。', 'This card has no linked profile.')); return; }
+    if (item.linkType === 'photo') { navigate('photo', item.linkId); return; }
+    navigate(item.linkType, item.linkId);
+  }
+  async function copyStarWish() {
+    const text = $('#wish-text').textContent || '';
+    try {
+      if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); toast(choose('今日星愿已复制。', 'Today’s wish copied.')); }
+      else throw new Error('clipboard');
+    } catch (error) {
+      const area = document.createElement('textarea');
+      area.value = text; area.setAttribute('readonly', ''); area.style.position = 'fixed'; area.style.opacity = '0';
+      document.body.appendChild(area); area.select();
+      try { document.execCommand('copy'); toast(choose('今日星愿已复制。', 'Today’s wish copied.')); }
+      catch (fallbackError) { toast(choose('复制失败，请手动选择文字。', 'Copy failed; please select the text manually.')); }
+      area.remove();
+    }
+  }
+
+  function renderCulture() {
+    if (!DATA.cultures.length) { $('#culture-panel').innerHTML = emptyContent(); return; }
+    const culture = byId(DATA.cultures, state.culture) || DATA.cultures[0];
+    state.culture = culture.id;
+    $('#culture-tabs').innerHTML = DATA.cultures.map(item => `<button type="button" role="tab" aria-selected="${item.id === state.culture}" class="${item.id === state.culture ? 'active' : ''}" data-culture="${item.id}">${escapeHTML(pick(item, 'name'))}</button>`).join('');
+    const counterparts = LIZZ.language === 'en' && culture.counterpartsEn ? culture.counterpartsEn : culture.counterparts;
+    $('#culture-panel').innerHTML = `<div class="culture-visual"><span class="culture-region">${escapeHTML(pick(culture, 'region'))}</span><h3>${escapeHTML(pick(culture, 'name'))}</h3><p>${escapeHTML(pick(culture, 'subtitle'))}</p></div><article class="culture-story"><p class="mini-label">A CULTURAL PERSPECTIVE</p><h4>${escapeHTML(pick(culture, 'title'))}</h4><p>${escapeHTML(pick(culture, 'story'))}</p><div class="culture-meaning"><strong>${choose('文化寓意', 'Cultural meaning')}</strong><br>${escapeHTML(pick(culture, 'meaning'))}</div><div class="counterpart-list">${counterparts.map(item => `<span>${escapeHTML(item)}</span>`).join('')}</div><p class="fine-print">${escapeHTML(pick(culture, 'note'))}</p></article>`;
+  }
+
+  /* 物理实验 */
+  function selectLab(id) {
+    if (!$(`#lab-${id}`)) return;
+    state.lab = id;
+    $$('#lab-tabs button').forEach(button => button.classList.toggle('active', button.dataset.lab === id));
+    $$('.lab-panel').forEach(panel => { const active = panel.id === `lab-${id}`; panel.hidden = !active; panel.classList.toggle('active', active); });
+    if (id === 'spectrum') updateSpectrum();
+    if (id === 'hr') renderHRDiagram();
+    if (id === 'kepler') updateKepler();
+    if (id === 'magnitude') updateMagnitude();
+    if (id === 'telescope') updateTelescope();
+  }
+  function wavelengthRGB(wavelength) {
+    let r = 0, g = 0, b = 0;
+    if (wavelength >= 380 && wavelength < 440) { r = -(wavelength - 440) / 60; b = 1; }
+    else if (wavelength < 490) { g = (wavelength - 440) / 50; b = 1; }
+    else if (wavelength < 510) { g = 1; b = -(wavelength - 510) / 20; }
+    else if (wavelength < 580) { r = (wavelength - 510) / 70; g = 1; }
+    else if (wavelength < 645) { r = 1; g = -(wavelength - 645) / 65; }
+    else if (wavelength <= 750) { r = 1; }
+    return [r, g, b].map(value => Math.round(Math.pow(Math.max(0, value), .8) * 255));
+  }
+  function updateSpectrum() {
+    const temperature = Number($('#temperature').value); const velocity = Number($('#radial-velocity').value);
+    $('#temperature-value').textContent = `${temperature} K`; $('#velocity-value').textContent = `${velocity > 0 ? '+' : ''}${velocity} km/s`;
+    $('#wien-peak').textContent = `${Math.round(A.wienPeak(temperature))} nm`;
+    $('#h-alpha-shift').textContent = `${A.dopplerWavelength(656.3, velocity).toFixed(2)} nm`;
+    $('#spectrum-class').textContent = LIZZ.language === 'en' ? (temperature < 3700 ? 'Orange-red' : temperature < 5200 ? 'Orange-yellow' : temperature < 6100 ? 'Yellow-white' : temperature < 7600 ? 'White' : 'Blue-white') : (temperature < 3700 ? '橙红色' : temperature < 5200 ? '橙黄色' : temperature < 6100 ? '黄白色' : temperature < 7600 ? '黄白至白色' : '蓝白色');
+    const c = $('#spectrum-canvas'); const ctx = c.getContext('2d'); if (!ctx) return;
+    ctx.fillStyle = '#05080e'; ctx.fillRect(0, 0, c.width, c.height);
+    for (let x = 0; x < c.width; x += 2) { const wavelength = 380 + x / c.width * 370; const rgb = wavelengthRGB(wavelength); const exponent = 1.4388e7 / (wavelength * temperature); const intensity = Math.min(1, 5 / Math.max(1, exponent)); const factor = .38 + .62 * intensity; ctx.fillStyle = `rgb(${rgb.map(value => Math.round(value * factor)).join(',')})`; ctx.fillRect(x, 42, 2, 175); }
+    [{ wave: 393.4, label: 'Ca II K' }, { wave: 396.8, label: 'Ca II H' }, { wave: 430.4, label: 'G band' }, { wave: 486.1, label: 'Hβ' }, { wave: 517.3, label: 'Mg I' }, { wave: 589.3, label: 'Na I' }, { wave: 656.3, label: 'Hα' }].forEach(line => { const observed = A.dopplerWavelength(line.wave, velocity); const x = (observed - 380) / 370 * c.width; if (x < 0 || x > c.width) return; ctx.fillStyle = 'rgba(0,0,0,.84)'; ctx.fillRect(x - 1.4, 42, 2.8, 175); ctx.fillStyle = '#d1d9e5'; ctx.font = '15px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(line.label, x, 246); });
+    ctx.textAlign = 'left';
+  }
+  function updateEvolution() {
+    const mass = Number($('#stellar-mass').value); const lifetime = A.mainSequenceLifetime(mass);
+    $('#mass-value').textContent = `${mass.toFixed(1)} M☉`; $('#lifetime-value').textContent = lifetime >= 1 ? choose(`约 ${formatNumber(lifetime)} 十亿年`, `≈ ${formatNumber(lifetime)} billion years`) : choose(`约 ${formatNumber(lifetime * 1000)} 百万年`, `≈ ${formatNumber(lifetime * 1000)} million years`);
+    const massive = mass >= 8;
+    const nodes = massive ? (LIZZ.language === 'en' ? ['Molecular cloud', 'Protostar', 'Massive main sequence', 'Red supergiant', 'Core-collapse supernova', mass >= 20 ? 'Neutron star or black hole' : 'Neutron star'] : ['分子云', '原恒星', '大质量主序星', '红超巨星', '核心坍缩超新星', mass >= 20 ? '中子星或黑洞' : '中子星']) : (LIZZ.language === 'en' ? ['Molecular cloud', 'Protostar', 'Main sequence', 'Red giant', 'Planetary nebula', 'White dwarf'] : ['分子云', '原恒星', '主序星', '红巨星', '行星状星云', '白矮星']);
+    $('#evolution-path').textContent = massive ? choose('大质量恒星典型路径', 'Typical massive-star path') : choose('低至中等质量恒星典型路径', 'Typical low- to intermediate-mass path');
+    $('#evolution-description').textContent = massive ? choose('大质量恒星燃烧迅速，最终核心坍缩；残骸取决于初始质量、质量损失和双星相互作用等因素。', 'Massive stars evolve rapidly and collapse at the core. The remnant depends on mass loss, initial mass and possible binary interaction.') : choose('这类恒星较慢消耗氢，抛射外层后留下逐渐冷却的白矮星。此模型不考虑特殊双星演化。', 'These stars consume hydrogen slowly, shed their envelopes and leave cooling white dwarfs. Exotic binary evolution is not modelled.');
+    $('#evolution-track').innerHTML = nodes.map((node, index) => `<div class="evolution-node"><span class="evolution-orb"></span><span>${node}</span></div>`).join('');
+  }
+  function updateDistance() {
+    const parallax = Number($('#parallax').value); const distance = A.parallaxDistance(parallax); const lightYears = distance * 3.26156;
+    $('#parallax-value').textContent = `${parallax} mas`; $('#distance-pc').textContent = `${formatNumber(distance)} pc`; $('#distance-ly').textContent = `${formatNumber(lightYears)} ${choose('光年', 'ly')}`; $('#light-time').textContent = `${formatNumber(lightYears)} ${choose('年', 'years')}`;
+  }
+  function updateGravity() {
+    const ratio = Number($('#mass-ratio').value); const eccentricity = Number($('#eccentricity').value); const radiusTwo = 1.55; const radiusOne = radiusTwo / ratio; const stage = $('#binary-stage');
+    stage.style.setProperty('--radius-one', radiusOne.toFixed(2)); stage.style.setProperty('--radius-two', radiusTwo.toFixed(2)); stage.style.setProperty('--orbit-y', (1 - eccentricity * .65).toFixed(2));
+    $('.orbit-one', stage).style.width = `${150 * radiusOne}px`; $('.orbit-two', stage).style.width = `${150 * radiusTwo}px`; $('#mass-ratio-value').textContent = `${ratio.toFixed(1)} : 1`; $('#eccentricity-value').textContent = eccentricity.toFixed(1);
+    $('#gravity-description').textContent = ratio === 1 ? choose('两星质量相同，示意轨道半径相同；它们始终位于共同质心两侧。', 'Equal masses produce equal schematic orbital radii; both stars remain opposite the barycentre.') : choose(`主星质量为伴星的 ${ratio.toFixed(1)} 倍，因此主星轨道半径约为伴星的 ${(1 / ratio).toFixed(2)} 倍。`, `The primary is ${ratio.toFixed(1)} times as massive, so its orbital radius is ${(1 / ratio).toFixed(2)} times the secondary’s.`);
+  }
+  function updateKepler() {
+    const a = Number($('#orbit-distance').value); const mass = Number($('#orbit-mass').value); const period = A.keplerPeriod(a, mass);
+    $('#orbit-distance-value').textContent = `${a.toFixed(1)} AU`; $('#orbit-mass-value').textContent = `${mass.toFixed(1)} M☉`; $('#kepler-period').textContent = `${formatNumber(period)} ${choose('年', 'years')}`; $('#kepler-days').textContent = `${formatNumber(period * 365.25, 1)} ${choose('天', 'days')}`;
+    const orbitScale = Math.max(.35, Math.min(1, a / 10));
+    $('#orbit-demo-planet').style.setProperty('--orbit-scale', orbitScale);
+    $('#orbit-demo-planet').parentElement.style.setProperty('--orbit-scale', orbitScale);
+  }
+  function updateMagnitude() {
+    const m = Number($('#apparent-mag').value); const mAbs = Number($('#absolute-mag').value); const d = A.distanceFromModulus(m, mAbs);
+    $('#apparent-mag-value').textContent = m.toFixed(1); $('#absolute-mag-value').textContent = mAbs.toFixed(1); $('#modulus-value').textContent = (m - mAbs).toFixed(1); $('#modulus-pc').textContent = `${formatNumber(d)} pc`; $('#modulus-ly').textContent = `${formatNumber(d * 3.26156)} ${choose('光年', 'ly')}`;
+    $('#distance-modulus-visual').style.setProperty('--distance-scale', Math.min(1, Math.max(.1, (m - mAbs + 2) / 25)));
+  }
+  function updateTelescope() {
+    const aperture = Number($('#telescope-aperture').value);
+    $('#telescope-aperture-value').textContent = `${aperture} mm`; $('#light-grasp-value').textContent = `${formatNumber(A.lightGrasp(aperture))}×`; $('#resolution-value').textContent = `${A.dawesResolution(aperture).toFixed(2)}″`;
+    $('#telescope-visual').style.setProperty('--aperture-scale', aperture / 100);
+  }
+  const hrStars = [
+    { id: 'rigel', name: '参宿七', nameEn: 'Rigel', temp: 12100, luminosity: 120000 }, { id: 'spica', name: '角宿一', nameEn: 'Spica', temp: 25300, luminosity: 20500 },
+    { id: 'deneb', name: '天津四', nameEn: 'Deneb', temp: 8525, luminosity: 196000 }, { id: 'betelgeuse', name: '参宿四', nameEn: 'Betelgeuse', temp: 3500, luminosity: 90000 },
+    { id: 'antares', name: '心宿二', nameEn: 'Antares', temp: 3660, luminosity: 75000 }, { id: 'polaris', name: '勾陈一', nameEn: 'Polaris', temp: 6015, luminosity: 1260 },
+    { id: 'aldebaran', name: '毕宿五', nameEn: 'Aldebaran', temp: 3910, luminosity: 439 }, { id: 'arcturus', name: '大角星', nameEn: 'Arcturus', temp: 4286, luminosity: 170 },
+    { id: 'pollux', name: '北河三', nameEn: 'Pollux', temp: 4665, luminosity: 43 }, { id: 'vega', name: '织女星', nameEn: 'Vega', temp: 9600, luminosity: 40 },
+    { id: 'sirius', name: '天狼星', nameEn: 'Sirius', temp: 9940, luminosity: 25 }, { id: 'altair', name: '牛郎星', nameEn: 'Altair', temp: 7550, luminosity: 10.6 }
+  ];
+  function renderHRDiagram() {
+    const svg = $('#hr-diagram');
+    const left = 92; const right = 836; const top = 40; const bottom = 486;
+    const xFor = temp => left + (Math.log10(40000) - Math.log10(temp)) / (Math.log10(40000) - Math.log10(2500)) * (right - left);
+    const yFor = lum => bottom - (Math.log10(lum) + 3) / 9 * (bottom - top);
+    const grid = [-2, 0, 2, 4, 6].map(lum => `<g><line x1="${left}" y1="${yFor(lum)}" x2="${right}" y2="${yFor(lum)}" stroke="#332940" stroke-width="1"/><text x="${left - 14}" y="${yFor(lum) + 4}" text-anchor="end" fill="#9b90aa" font-size="12">10^${lum}</text></g>`).join('');
+    const verticals = [30000, 10000, 6000, 4000, 3000].map(temp => `<g><line x1="${xFor(temp)}" y1="${top}" x2="${xFor(temp)}" y2="${bottom}" stroke="#2b2238"/><text x="${xFor(temp)}" y="${bottom + 26}" text-anchor="middle" fill="#8d8299" font-size="11">${temp >= 10000 ? `${temp / 1000}k` : temp}</text></g>`).join('');
+    const sequence = `<path d="M${xFor(28000)},${yFor(60000)} L${xFor(10000)},${yFor(100)} L${xFor(6000)},${yFor(1.2)} L${xFor(3200)},${yFor(.02)}" fill="none" stroke="#6f5f8c" stroke-opacity=".35" stroke-width="14"/>`;
+    const occupied = [{ x: xFor(9000) - 30, y: yFor(30000) - 30, w: 120, h: 40 }, { x: left, y: bottom + 40, w: right - left, h: 48 }];
+    const overlaps = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    const candidates = [[16, -12, 'start'], [-16, -12, 'end'], [0, -24, 'middle'], [0, 24, 'middle'], [18, 20, 'start'], [-18, 20, 'end'], [22, 0, 'start'], [-22, 0, 'end']];
+    const labels = [];
+    const ordered = [...hrStars].sort((a, b) => yFor(a.luminosity) - yFor(b.luminosity));
+    const marks = ordered.map(star => {
+      const x = xFor(star.temp); const y = yFor(star.luminosity); const text = pick(star, 'name'); const width = Math.max(34, text.length * 14 + 8); const height = 20;
+      let chosen = null;
+      for (const [dx, dy, anchor] of candidates) {
+        const box = { x: anchor === 'start' ? x + dx : anchor === 'end' ? x + dx - width : x + dx - width / 2, y: y + dy - 15, w: width, h: height };
+        if (box.x < left + 2 || box.x + box.w > right - 2 || box.y < top + 2 || box.y + box.h > bottom - 2) continue;
+        if (occupied.some(item => overlaps(box, item))) continue;
+        chosen = { dx, dy, anchor, box }; break;
+      }
+      if (!chosen) return { star, x, y, text, label: '' };
+      occupied.push(chosen.box);
+      const tx = chosen.anchor === 'start' ? x + chosen.dx + 4 : chosen.anchor === 'end' ? x + chosen.dx - 4 : x + chosen.dx;
+      labels.push(`<line x1="${x}" y1="${y}" x2="${chosen.anchor === 'start' ? tx - 4 : chosen.anchor === 'end' ? tx + 4 : tx}" y2="${y + chosen.dy}" stroke="#7a6b90" stroke-opacity=".7" stroke-width=".8"/><text x="${tx}" y="${y + chosen.dy + 4}" text-anchor="${chosen.anchor}" fill="#ddd3e5" font-size="13" stroke="#0d0a18" stroke-width="3" paint-order="stroke">${escapeHTML(text)}</text>`);
+      return { star, x, y, text, label: '' };
+    });
+    const dots = marks.map(({ star, x, y }) => `<g class="hr-star" data-hr-star="${star.id}" tabindex="0" role="button" aria-label="${escapeHTML(pick(star, 'name'))}，${formatNumber(star.temp)} K"><circle cx="${x}" cy="${y}" r="3.5" fill="#0d0a18"/><circle cx="${x}" cy="${y}" r="6.5" fill="${star.temp > 10000 ? '#b4d0ff' : star.temp > 7000 ? '#edf3ff' : star.temp > 5500 ? '#ffe5b0' : '#e79a67'}"/><title>${escapeHTML(pick(star, 'name'))} · ${formatNumber(star.temp)} K</title></g>`).join('');
+    svg.innerHTML = `${grid}${verticals}${sequence}<line x1="${left}" y1="${top}" x2="${left}" y2="${bottom}" stroke="#675b78"/><line x1="${left}" y1="${bottom}" x2="${right}" y2="${bottom}" stroke="#675b78"/><text x="${xFor(22000)}" y="${yFor(140000)}" fill="#7d6e94" font-size="12" transform="rotate(18 ${xFor(22000)} ${yFor(140000)})">${choose('主序带', 'Main sequence')}</text>${dots}${labels.join('')}<text x="${(left + right) / 2}" y="${bottom + 50}" text-anchor="middle" fill="#9b90aa" font-size="13">${choose('表面温度（K）· 左热右冷', 'Surface temperature (K) · hot left, cool right')}</text><text x="26" y="${(top + bottom) / 2}" text-anchor="middle" fill="#9b90aa" font-size="12" transform="rotate(-90 26 ${(top + bottom) / 2})">${choose('光度（太阳 = 1）', 'Luminosity (Sun = 1)')}</text>`;
+    $$('.hr-star', svg).forEach(node => { const activate = () => { const star = byId(hrStars, node.dataset.hrStar); $('#hr-detail').innerHTML = `<p class="mini-label">SELECTED STAR</p><h4>${pick(star, 'name')}</h4><strong>${formatNumber(star.temp)} K</strong><p>${choose(`光度约为太阳的 ${formatNumber(star.luminosity)} 倍。`, `Luminosity is about ${formatNumber(star.luminosity)} times the Sun’s.`)}</p><button class="text-button" data-open-star="${star.id}">${choose('打开恒星档案', 'Open star profile')}</button>`; }; node.addEventListener('click', activate); node.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); activate(); } }); });
+    $('.hr-star', svg)?.dispatchEvent(new Event('click'));
+  }
+
+  /* 五级课程：分层正文、先修、练习与逐课测验 */
+  function renderPathTabs() {
+    $('#path-tabs').innerHTML = DATA.lessonLevels.map(level => `<button class="${state.path === level.id ? 'active' : ''}" data-path="${level.id}" type="button">${escapeHTML(pick(level, 'name'))}</button>`).join('');
+  }
+  function renderLessons() {
+    const lessons = DATA.lessons.filter(item => item.level === state.path).sort((a, b) => a.order - b.order);
+    const level = byId(DATA.lessonLevels, state.path) || DATA.lessonLevels[0];
+    if (level) $('#level-intro').innerHTML = `<h3>${escapeHTML(pick(level, 'subtitle'))}</h3><p>${escapeHTML(pick(level, 'description'))}</p>`;
+    const complete = lessons.filter(item => state.progress.has(item.id)).length;
+    $('#learning-progress-text').textContent = `${complete} / ${lessons.length}`;
+    $('#learning-progress-bar').style.width = `${lessons.length ? complete / lessons.length * 100 : 0}%`;
+    renderPathTabs();
+    $('#lesson-list').innerHTML = lessons.length ? lessons.map(lesson => {
+      const done = state.progress.has(lesson.id);
+      const locked = (lesson.prerequisites || []).filter(id => !state.progress.has(id));
+      return `<article class="lesson-item ${done ? 'completed' : ''}"><button class="lesson-check" type="button" data-complete-lesson="${lesson.id}" aria-label="${done ? choose('标记未完成', 'Mark incomplete') : choose('标记完成', 'Mark complete')}">${done ? '✓' : ''}</button><button class="lesson-open" type="button" data-open-lesson="${lesson.id}"><h4>${lesson.id} · ${escapeHTML(pick(lesson, 'title'))}</h4><p>${escapeHTML(pick(lesson, 'summary'))}</p>${locked.length ? `<small>${choose(`建议先完成 ${locked.join('、')}`, `Recommended first: ${locked.join(', ')}`)}</small>` : ''}</button><span>${escapeHTML(pick(lesson, 'duration'))}</span></article>`;
+    }).join('') : emptyContent();
+  }
+  function currentQuiz(lesson) { return LIZZ.language === 'en' && lesson.quizEn?.length ? lesson.quizEn : lesson.quiz || []; }
+  function renderLessonQuiz(lesson) {
+    const quiz = currentQuiz(lesson);
+    return `<section class="lesson-quiz"><p class="mini-label">KNOWLEDGE CHECK</p><h3>${choose('用问题检查是否真正理解', 'Check your understanding')}</h3>${quiz.map((item, qIndex) => `<fieldset class="lesson-question" data-question="${qIndex}"><legend>${qIndex + 1}. ${escapeHTML(item.question)}</legend><div class="quiz-options">${item.options.map((option, index) => `<button class="quiz-option" type="button" data-quiz-answer="${index}" data-question-index="${qIndex}">${String.fromCharCode(65 + index)}. ${escapeHTML(option)}</button>`).join('')}</div><div class="question-feedback" aria-live="polite"></div></fieldset>`).join('')}<button class="button button-primary" id="submit-lesson-quiz" type="button">${choose('提交本次测验', 'Finish this knowledge check')}</button><div id="lesson-quiz-result" aria-live="polite"></div></section>`;
+  }
+  function openLesson(id) {
+    const lesson = byId(DATA.lessons, id);
+    if (!lesson) { toast(choose('未找到这节课。', 'Lesson not found.')); return; }
+    if ($('#star-dialog').open) $('#star-dialog').close();
+    if (state.selectedLesson !== id) { state.quizAnswers = {}; state.lessonDepth = document.body.classList.contains('family-mode') ? 'intuitive' : state.lessonDepth; }
+    state.selectedLesson = id;
+    const level = byId(DATA.lessonLevels, lesson.level);
+    const prerequisites = (lesson.prerequisites || []).map(byId.bind(null, DATA.lessons)).filter(Boolean);
+    const terms = (lesson.termIds || []).map(byId.bind(null, DATA.glossary)).filter(Boolean);
+    const labs = (lesson.labIds || []).filter(lab => $(`#lab-${lab}`));
+    const sections = LIZZ.language === 'en' && lesson.sectionsEn ? lesson.sectionsEn : lesson.sections;
+    const example = LIZZ.language === 'en' && lesson.exampleEn ? lesson.exampleEn : lesson.example;
+    const depthLabels = { intuitive: choose('直觉理解', 'Intuition'), standard: choose('标准学习', 'Standard'), advanced: choose('大学拓展', 'University extension') };
+    const body = (sections?.[state.lessonDepth] || []).map(paragraph => `<p>${escapeHTML(paragraph)}</p>`).join('');
+    const next = DATA.lessons[DATA.lessons.indexOf(lesson) + 1];
+    $('#lesson-detail').innerHTML = `<header class="lesson-detail-header"><div><p class="mini-label">${lesson.id} · ${escapeHTML(pick(level || {}, 'name'))} · ${escapeHTML(pick(lesson, 'duration'))}</p><h3>${escapeHTML(pick(lesson, 'title'))}</h3><p>${escapeHTML(pick(lesson, 'summary'))}</p></div><button class="button ${state.progress.has(id) ? 'button-ghost' : 'button-primary'}" data-complete-lesson="${id}" type="button">${state.progress.has(id) ? choose('已完成 · 点击撤销', 'Completed · undo') : choose('标记本课完成', 'Mark lesson complete')}</button></header><div class="lesson-objectives"><div><h4>${choose('学习目标', 'Learning objectives')}</h4>${listPair(lesson, 'objectives')}</div><div><h4>${choose('先修与继续学习', 'Prerequisites and next steps')}</h4>${prerequisites.length ? `<div class="related-chips">${prerequisites.map(item => `<button data-open-lesson="${item.id}" type="button">${item.id} · ${escapeHTML(pick(item, 'title'))}</button>`).join('')}</div>` : `<p>${choose('无需先修，可以从这里开始。', 'No prerequisites; this is a good place to start.')}</p>`}</div></div><div class="depth-tabs" role="tablist">${Object.entries(depthLabels).map(([key, label]) => `<button class="${state.lessonDepth === key ? 'active' : ''}" data-depth="${key}" type="button" role="tab" aria-selected="${state.lessonDepth === key}">${label}</button>`).join('')}</div><div class="lesson-reading">${body}${terms.length ? `<aside class="inline-glossary"><strong>${choose('本课术语 · 点击即可读懂', 'Lesson terms · select to learn')}</strong><div class="related-chips">${terms.map(term => `<button data-open-term="${term.id}" type="button">${escapeHTML(LIZZ.language === 'en' ? term.en : term.term)}</button>`).join('')}</div></aside>` : ''}</div><div class="lesson-practice"><section><p class="mini-label">WORKED EXAMPLE</p><h4>${escapeHTML(example?.question || '')}</h4><p>${escapeHTML(example?.solution || '')}</p></section><section><p class="mini-label">OBSERVE & PRACTISE</p><h4>${choose('把知识带出页面', 'Take knowledge beyond the page')}</h4><p>${escapeHTML(pick(lesson, 'task'))}</p>${labs.length ? `<div class="related-chips">${labs.map(lab => `<button data-open-lab="${lab}" type="button">${choose('打开关联实验', 'Open related lab')} · ${lab}</button>`).join('')}</div>` : ''}</section></div>${renderLessonQuiz(lesson)}<footer class="lesson-footer"><p class="fine-print">${choose('资料线索', 'Sources')}：${escapeHTML((lesson.sources || []).join(' · '))}</p>${next ? `<button class="button button-ghost" data-open-lesson="${next.id}" type="button">${choose('下一课', 'Next lesson')} · ${next.id} ${escapeHTML(pick(next, 'title'))} →</button>` : ''}</footer>`;
+    $('#lesson-detail').hidden = false;
+    renderLessons();
+    section('lesson-detail');
+  }
+  function toggleLessonComplete(id) {
+    if (state.progress.has(id)) state.progress.delete(id); else state.progress.add(id);
+    if (writeStore('lizzstar-progress', [...state.progress])) toast(state.progress.has(id) ? choose('本课已标记完成。', 'Lesson marked complete.') : choose('已撤销完成标记。', 'Completion removed.'));
+    renderLessons(); renderPersonal();
+    if (state.selectedLesson === id) {
+      const button = $(`#lesson-detail [data-complete-lesson="${id}"]`);
+      if (button) { button.textContent = state.progress.has(id) ? choose('已完成 · 点击撤销', 'Completed · undo') : choose('标记本课完成', 'Mark lesson complete'); button.classList.toggle('button-primary', !state.progress.has(id)); button.classList.toggle('button-ghost', state.progress.has(id)); }
+    }
+  }
+  function answerLessonQuestion(button) {
+    const lesson = byId(DATA.lessons, state.selectedLesson); if (!lesson) return;
+    const qIndex = Number(button.dataset.questionIndex); const answer = Number(button.dataset.quizAnswer);
+    if (state.quizAnswers[qIndex] !== undefined) return;
+    state.quizAnswers[qIndex] = answer;
+    const item = currentQuiz(lesson)[qIndex]; const fieldset = button.closest('fieldset');
+    $$('.quiz-option', fieldset).forEach((option, index) => { option.disabled = true; if (index === item.answer) option.classList.add('correct'); if (index === answer && answer !== item.answer) option.classList.add('wrong'); });
+    $('.question-feedback', fieldset).innerHTML = `<div class="quiz-explanation"><strong>${answer === item.answer ? choose('回答正确', 'Correct') : choose('再想一想', 'Review this concept')}</strong><br>${escapeHTML(item.explanation)}</div>`;
+  }
+  function submitLessonQuiz() {
+    const lesson = byId(DATA.lessons, state.selectedLesson); if (!lesson) return;
+    const quiz = currentQuiz(lesson); const answered = Object.keys(state.quizAnswers).length;
+    if (answered < quiz.length) { toast(choose(`还有 ${quiz.length - answered} 题未作答。`, `${quiz.length - answered} questions remain unanswered.`)); return; }
+    const score = quiz.reduce((sum, item, index) => sum + (state.quizAnswers[index] === item.answer ? 1 : 0), 0);
+    const history = readStore('lizzstar-quiz-history', []);
+    history.unshift({ id: Date.now(), lessonId: lesson.id, score, total: quiz.length, date: new Date().toISOString() });
+    if (writeStore('lizzstar-quiz-history', history.slice(0, 100))) {
+      $('#lesson-quiz-result').innerHTML = `<div class="quiz-result"><strong>${score} / ${quiz.length}</strong><p>${score === quiz.length ? choose('全部正确。试着完成实践任务，让知识真正变成自己的能力。', 'Perfect. Complete the practical task to make the knowledge your own.') : choose('已保存成绩。重读解析和对应术语，再尝试一次会比只记答案更有效。', 'Score saved. Review the explanations and linked terms, then try again.')}</p></div>`;
+      renderPersonal();
+    }
+  }
+
+  /* 可搜索、可双向跳转的双语术语词典 */
+  function renderGlossaryCategories() {
+    const select = $('#glossary-category'); const current = state.glossaryCategory;
+    const categories = [...new Map(DATA.glossary.map(item => [item.category, pick(item, 'category')])).entries()];
+    select.innerHTML = `<option value="all">${choose('全部术语', 'All terms')}</option>${categories.map(([id, label]) => `<option value="${escapeHTML(id)}">${escapeHTML(label)}</option>`).join('')}`;
+    select.value = current;
+  }
+  function renderGlossary() {
+    const q = state.glossaryQuery.toLowerCase();
+    const matches = DATA.glossary.filter(item => (state.glossaryCategory === 'all' || item.category === state.glossaryCategory) && `${item.term}${item.en}${item.abbr}${pick(item, 'simple')}${pick(item, 'definition')}`.toLowerCase().includes(q));
+    const visible = matches.slice(0, state.glossaryLimit);
+    $('#glossary-count').textContent = choose(`${matches.length} 个术语`, `${matches.length} terms`);
+    $('#glossary-grid').innerHTML = visible.length ? visible.map(item => `<button class="term-card" type="button" data-open-term="${item.id}"><span class="term-category">${escapeHTML(pick(item, 'category'))}</span><h4>${escapeHTML(LIZZ.language === 'en' ? item.en : item.term)}</h4><div class="star-latin">${escapeHTML(LIZZ.language === 'en' ? item.term : item.en)} ${item.abbr ? `· ${escapeHTML(item.abbr)}` : ''}</div><p>${escapeHTML(pick(item, 'simple'))}</p><span class="text-button">${choose('完整解释与误区', 'Definition and misconceptions')} ↗</span></button>`).join('') : emptyContent(choose('没有找到术语。试试英文、缩写或更短的关键词。', 'No terms found. Try English, an abbreviation or a shorter query.'));
+    $('#glossary-more').hidden = state.glossaryLimit >= matches.length;
+  }
+  function openTermDialog(id) {
+    const item = byId(DATA.glossary, id); if (!item) { toast(choose('未找到这个术语。', 'Term not found.')); return; }
+    const related = (item.related || []).map(byId.bind(null, DATA.glossary)).filter(Boolean);
+    showDialog(`${dialogHeader(`${pick(item, 'category')} · ${item.abbr || 'LIZZSTAR GLOSSARY'}`, LIZZ.language === 'en' ? item.en : item.term, LIZZ.language === 'en' ? item.term : item.en)}<div class="term-simple">${escapeHTML(pick(item, 'simple'))}</div>${dialogSection(choose('直观类比', 'Intuitive analogy'), `<p>${escapeHTML(pick(item, 'analogy'))}</p>`)}${dialogSection(choose('严格定义', 'Precise definition'), `<p>${escapeHTML(pick(item, 'definition'))}</p>`)}${item.formula || item.unit ? `<div class="formula">${escapeHTML(pick(item, 'formula') || item.formula || '')}<span>${escapeHTML(pick(item, 'unit') || item.unit || '')}</span></div>` : ''}${dialogSection(choose('常见误区', 'Common misconception'), `<p>${escapeHTML(pick(item, 'misconception'))}</p>`)}${related.length ? dialogSection(choose('继续理解相关术语', 'Related terms'), `<div class="related-chips">${related.map(term => `<button data-open-term="${term.id}" type="button">${escapeHTML(LIZZ.language === 'en' ? term.en : term.term)}</button>`).join('')}</div>`) : ''}`);
+  }
+
+  /* 名言、浪漫阅读与深空阅读 */
+  function renderLibrary() {
+    $('#quote-grid').innerHTML = DATA.quotes.length ? DATA.quotes.map(item => `<blockquote class="quote-card" data-quote="${escapeHTML(item.id)}"><p>“${escapeHTML(pick(item, 'text'))}”</p><footer><strong>${escapeHTML(item.author)}</strong><span>${escapeHTML(item.source)}</span></footer><small>${escapeHTML(pick(item, 'note'))}</small></blockquote>`).join('') : emptyContent();
+    $('#article-grid').innerHTML = DATA.articles.length ? DATA.articles.map((item, index) => { const paragraphs = LIZZ.language === 'en' && item.paragraphsEn ? item.paragraphsEn : item.paragraphs || []; return `<button class="article-card" type="button" data-open-article="${item.id}"><span class="article-number">${String(index + 1).padStart(2, '0')}</span><p class="mini-label">${escapeHTML(pick(item, 'kicker'))}</p><h4>${escapeHTML(pick(item, 'title'))}</h4><p>${escapeHTML((paragraphs[0] || '').slice(0, 150))}…</p><small>${escapeHTML(pick(item, 'readingTime'))}</small></button>`; }).join('') : emptyContent();
+  }
+  function openQuote(id) {
+    const card = $$('.quote-card', $('#quote-grid')).find(item => item.dataset.quote === id);
+    section('library');
+    if (!card) return;
+    card.tabIndex = -1;
+    card.focus({ preventScroll: true });
+    card.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+  }
+  function openArticleDialog(id) {
+    const item = byId(DATA.articles, id); if (!item) { toast(choose('未找到这篇文章。', 'Article not found.')); return; }
+    const paragraphs = LIZZ.language === 'en' && item.paragraphsEn ? item.paragraphsEn : item.paragraphs;
+    const stars = (item.relatedStarIds || []).map(byId.bind(null, DATA.stars)).filter(Boolean);
+    showDialog(`${dialogHeader(`${pick(item, 'kicker')} · ${pick(item, 'readingTime')}`, pick(item, 'title'), 'LIZZSTAR · STORIES WRITTEN IN STARLIGHT')}<article class="article-reading">${paragraphs.map(text => `<p>${escapeHTML(text)}</p>`).join('')}</article><div class="reading-notes"><section><h3>${choose('科学事实边界', 'Scientific context')}</h3><p>${escapeHTML(pick(item, 'factNote'))}</p></section><section><h3>${choose('文化与文学说明', 'Cultural and literary note')}</h3><p>${escapeHTML(pick(item, 'cultureNote'))}</p></section></div>${stars.length ? dialogSection(choose('继续阅读文中恒星', 'Stars in this story'), `<div class="related-chips">${stars.map(star => `<button data-open-star="${star.id}" type="button">${escapeHTML(pick(star, 'name'))}</button>`).join('')}</div>`) : ''}<p class="fine-print">${choose('资料线索', 'Sources')}：${escapeHTML((item.sources || []).join(' · '))}</p>`);
+  }
+
+  function openDeepSkyDialog(id) {
+    const item = byId(DATA.deepSky, id); if (!item) return;
+    showDialog(`${dialogHeader(pick(item, 'type'), pick(item, 'name'), 'DEEP-SKY FIELD NOTES')}<div class="term-simple">${escapeHTML(pick(item, 'summary'))}</div>${dialogSection(choose('它是什么', 'What it is'), `<p>${escapeHTML(pick(item, 'detail'))}</p>`)}${dialogSection(choose('如何观察', 'How to observe'), `<p>${escapeHTML(pick(item, 'observing'))}</p>`)}${dialogSection(choose('亲手拍摄', 'Photograph it yourself'), `<p>${choose('打开天文摄影学院，查看对应的选点、器材、曝光、叠加与后期教程。', 'Open the Astrophotography Academy for location, equipment, exposure, stacking and processing guidance.')}</p><button class="button button-ghost" data-photo="${id === 'M31' || id === 'M42' ? 'deep-sky' : 'milky-way'}" type="button">${choose('进入摄影学院', 'Open photography academy')}</button>`)}<p class="fine-print">${escapeHTML((item.sources || []).join(' · '))}</p>`);
+  }
+
+  /* 天文摄影学院：完整教程、选点、参数、流程、方法与检查清单 */
+  function renderPhotoTabs() {
+    $('#photo-tabs').innerHTML = DATA.photographyGuides.map(item => `<button class="${state.photo === item.id ? 'active' : ''}" data-photo="${item.id}" type="button" role="tab" aria-selected="${state.photo === item.id}">${escapeHTML(pick(item, 'title'))}</button>`).join('');
+  }
+  function photoSection(title, content, className = '') { return `<section class="photo-guide-section ${className}"><h3>${escapeHTML(title)}</h3>${content}</section>`; }
+  function renderPhotography() {
+    const guide = byId(DATA.photographyGuides, state.photo) || DATA.photographyGuides[0];
+    renderPhotoTabs();
+    if (!guide) { $('#photo-guide').innerHTML = emptyContent(); return; }
+    state.photo = guide.id;
+    const sites = (guide.recommendedSites || []).map(site => `<article class="site-card"><h4>${escapeHTML(pick(site, 'name'))}</h4><span>${escapeHTML(pick(site, 'region'))}</span><p>${escapeHTML(pick(site, 'why'))}</p><small>${choose('现场注意', 'On-site cautions')}：${escapeHTML(pick(site, 'cautions'))}</small></article>`).join('');
+    const equipment = (guide.equipment || []).map(item => `<article class="equipment-item"><h4>${escapeHTML(pick(item, 'item'))}</h4><p><strong>${choose('必要性', 'Purpose')}</strong> ${escapeHTML(pick(item, 'essential'))}</p><p><strong>${choose('推荐配置', 'Recommended')}</strong> ${escapeHTML(pick(item, 'recommended'))}</p><p><strong>${choose('入门替代', 'Alternative')}</strong> ${escapeHTML(pick(item, 'alternative'))}</p></article>`).join('');
+    const settings = (guide.settings || []).map(row => `<tr><td>${escapeHTML(pick(row, 'scenario'))}</td><td>${escapeHTML(row.aperture)}</td><td>${escapeHTML(row.shutter)}</td><td>${escapeHTML(row.iso)}</td><td>${escapeHTML(row.focus)}</td><td>${escapeHTML(row.whiteBalance)}</td><td>${escapeHTML(row.format)}</td><td>${escapeHTML(pick(row, 'notes'))}</td></tr>`).join('');
+    const steps = (guide.steps || []).map((step, index) => `<li><span>${String(index + 1).padStart(2, '0')}</span><div><h4>${escapeHTML(pick(step, 'title'))}</h4><p>${escapeHTML(pick(step, 'detail'))}</p></div></li>`).join('');
+    const methods = (guide.methods || []).map(method => `<article class="method-card"><h4>${escapeHTML(pick(method, 'name'))}</h4><p><strong>${choose('画面效果', 'Visual result')}</strong> ${escapeHTML(pick(method, 'effect'))}</p><p><strong>${choose('代价与取舍', 'Trade-offs')}</strong> ${escapeHTML(pick(method, 'tradeoff'))}</p></article>`).join('');
+    $('#photo-guide').innerHTML = `<header class="photo-guide-header"><p class="mini-label">${escapeHTML(pick(guide, 'difficulty'))} · ASTROPHOTOGRAPHY FIELD GUIDE</p><h2>${escapeHTML(pick(guide, 'title'))}</h2><p class="photo-subtitle">${escapeHTML(pick(guide, 'subtitle'))}</p><div class="photo-planning"><div><span>${choose('时间与天象', 'Timing')}</span><p>${escapeHTML(pick(guide, 'bestTime'))}</p></div><div><span>${choose('怎样选点位', 'Choosing a location')}</span><p>${escapeHTML(pick(guide, 'location'))}</p></div></div></header>${photoSection(choose('推荐点位类型与真实注意事项', 'Location types and practical cautions'), `<div class="site-grid">${sites}</div>`)}${photoSection(choose('所需器材与替代方案', 'Equipment and alternatives'), `<div class="equipment-grid">${equipment}</div>`)}${photoSection(choose('出发前准备', 'Preparation'), listPair(guide, 'preparation'))}${photoSection(choose('推荐起始参数', 'Starting camera settings'), `<p class="section-note">${choose('这些不是绝对答案：焦距、传感器、光害、海拔、天气与跟踪都会改变最佳值。先拍测试帧，再放大检查星点与直方图。', 'These are starting points, not absolutes. Focal length, sensor, skyglow, altitude, weather and tracking all matter. Take test frames and inspect stars and the histogram at high magnification.')}</p><div class="table-scroll"><table class="photo-settings-table"><thead><tr><th>${choose('场景', 'Scenario')}</th><th>${choose('光圈', 'Aperture')}</th><th>${choose('快门', 'Shutter')}</th><th>ISO</th><th>${choose('对焦', 'Focus')}</th><th>${choose('白平衡', 'WB')}</th><th>${choose('格式', 'Format')}</th><th>${choose('调整依据', 'Notes')}</th></tr></thead><tbody>${settings}</tbody></table></div>`)}${photoSection(choose('现场完整操作流程', 'Complete field workflow'), `<ol class="photo-steps">${steps}</ol>`)}${photoSection(choose('不同拍法带来的不同效果', 'How each method changes the image'), `<div class="method-grid">${methods}</div>`)}${photoSection(choose('后期处理顺序', 'Post-processing workflow'), listPair(guide, 'post', true))}<div class="photo-two-columns">${photoSection(choose('常见失败与修正', 'Common failures and fixes'), listPair(guide, 'mistakes'))}${photoSection(choose('安全与观测礼仪', 'Safety and observing etiquette'), listPair(guide, 'safety'), 'photo-safety')}</div><p class="fine-print">${choose('资料与方法线索', 'Sources and methods')}：${escapeHTML((guide.sources || []).join(' · '))}</p>`;
+  }
+  function renderPhotoChecklist() {
+    const checked = new Set(readStore('lizzstar-photo-checklist', []));
+    const items = DATA.photographyBasics?.checklist || [];
+    $('#photo-checklist').innerHTML = items.length ? items.map(item => `<label class="checklist-item"><input type="checkbox" data-photo-check="${item.id}" ${checked.has(item.id) ? 'checked' : ''}><span>${escapeHTML(pick(item, 'text'))}</span></label>`).join('') : emptyContent();
+  }
+  function calculatePhotoExposure() {
+    const focal = Number($('#photo-focal').value); const aperture = Number($('#photo-aperture').value); const pixel = Number($('#photo-pixel').value);
+    if (!(focal > 0 && aperture > 0 && pixel > 0)) { toast(choose('请输入有效的焦距、光圈和像元尺寸。', 'Enter valid focal length, aperture and pixel pitch.')); return; }
+    const npf = A.npfShutter(focal, aperture, pixel); const fiveHundred = 500 / focal;
+    $('#photo-result').innerHTML = `<div><span>${choose('简化 NPF 起始值', 'Simplified NPF start')}</span><strong>${npf.toFixed(1)} s</strong></div><div><span>${choose('500 法则对照', '500-rule comparison')}</span><strong>${fiveHundred.toFixed(1)} s</strong></div><p>${choose('NPF 使用焦距、光圈和像元估算，比 500 法则更考虑高像素传感器，但仍非精密拖线模型。APS-C 等效焦距不能简单替代所有参数；请按相机实际像元与镜头焦距计算，并试拍放大检查。', 'NPF accounts for focal length, aperture and pixel pitch, but is not a precision trailing model. Do not treat crop-factor equivalence as a universal substitute; use the actual lens and pixel pitch, then inspect test frames.')}</p>`;
+  }
+
+  /* 个人数据、观测与故事 */
+  function toggleFavorite(id) {
+    if (state.favorites.has(id)) state.favorites.delete(id); else state.favorites.add(id);
+    if (writeStore('lizzstar-favorites', [...state.favorites])) toast(state.favorites.has(id) ? choose('已加入我的恒星收藏。', 'Star saved to favourites.') : choose('已移出恒星收藏。', 'Star removed from favourites.'));
+    renderPersonal();
+    if ($('#star-dialog').open && $(`#dialog-content [data-favorite="${id}"]`)) openStarDialog(id);
+  }
+  function renderPersonal() {
+    const stars = DATA.stars.filter(star => state.favorites.has(star.id));
+    $('#favorite-count').textContent = choose(`${stars.length} 颗`, `${stars.length} stars`);
+    $('#favorites-list').innerHTML = stars.length ? stars.map(star => `<div class="favorite-item"><button type="button" data-open-star="${star.id}"><strong>${escapeHTML(pick(star, 'name'))}</strong><small>${escapeHTML(star.latin)}</small></button><button type="button" data-remove-favorite="${star.id}" aria-label="${choose('移除', 'Remove')} ${escapeHTML(pick(star, 'name'))}">×</button></div>`).join('') : `<div class="empty-state">${choose('还没有收藏。打开任一恒星档案，点击“收藏这颗恒星”。', 'No favourites yet. Open a star profile and choose “Save this star”.')}</div>`;
+    const history = readStore('lizzstar-quiz-history', []);
+    $('#quiz-history-count').textContent = choose(`${history.length} 次`, `${history.length} attempts`);
+    $('#quiz-history').innerHTML = history.length ? history.slice(0, 12).map(item => { const lesson = byId(DATA.lessons, item.lessonId); return `<button class="history-item" data-open-lesson="${item.lessonId}" type="button"><span><strong>${item.lessonId} · ${escapeHTML(lesson ? pick(lesson, 'title') : '')}</strong><small>${new Intl.DateTimeFormat(LIZZ.language === 'en' ? 'en-GB' : 'zh-CN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.date))}</small></span><b>${item.score} / ${item.total}</b></button>`; }).join('') : `<div class="empty-state">${choose('完成任意课程测验后，成绩会显示在这里。', 'Finish a lesson quiz and your result will appear here.')}</div>`;
+    $('#personal-progress-summary').textContent = choose(`已完成 ${state.progress.size} / ${DATA.lessons.length} 课 · ${stars.length} 颗收藏 · ${history.length} 次测验`, `${state.progress.size} / ${DATA.lessons.length} lessons · ${stars.length} favourites · ${history.length} quiz attempts`);
+    renderObservations(); renderStories();
+  }
+  function renderObservations() {
+    const items = readStore('lizzstar-observations', []);
+    $('#observation-list').innerHTML = items.length ? items.map(item => `<article class="saved-item"><button class="delete-item" type="button" data-delete-observation="${item.id}" aria-label="${choose('删除这条记录', 'Delete observation')}">×</button><small>${escapeHTML(item.date)} · ${escapeHTML(item.location)} · ${escapeHTML(item.seeing)}</small><h4>${escapeHTML(item.target)}</h4><p>${escapeHTML(item.notes || choose('这次没有补充文字笔记。', 'No additional notes.'))}</p></article>`).join('') : '';
+  }
+  function setupStoryMaker() {
+    $('#story-star').innerHTML = DATA.stars.map(star => `<option value="${star.id}">${escapeHTML(pick(star, 'name'))} · ${escapeHTML(star.latin)}</option>`).join('');
+    $('#story-culture').innerHTML = DATA.cultures.map(culture => `<option value="${culture.id}">${escapeHTML(pick(culture, 'name'))}</option>`).join('');
+  }
+  function renderStories() {
+    const items = readStore('lizzstar-stories', []);
+    $('#story-list').innerHTML = items.length ? items.map(item => `<article class="saved-item"><button class="delete-item" type="button" data-delete-story="${item.id}" aria-label="${choose('删除故事', 'Delete story')}">×</button><small>${escapeHTML(item.star)} · ${escapeHTML(item.culture)}</small><h4>${escapeHTML(item.title)}</h4><p>${escapeHTML(item.text)}</p></article>`).join('') : '';
+  }
+  function exportPersonalData() {
+    const payload = { app: 'LIZZSTAR', version: 2, exportedAt: new Date().toISOString(), favorites: [...state.favorites], progress: [...state.progress], quizHistory: readStore('lizzstar-quiz-history', []), observations: readStore('lizzstar-observations', []), stories: readStore('lizzstar-stories', []), photoChecklist: readStore('lizzstar-photo-checklist', []), familyMode: readStore('lizzstar-family-mode', false) };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = `LIZZSTAR-${LIZZ.getLocalDate()}.json`; document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast(choose('备份文件已生成，请妥善保存。', 'Backup created. Keep it somewhere safe.'));
+  }
+  async function importPersonalData(file) {
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) { toast(choose('文件超过 2 MiB，未导入。', 'File exceeds 2 MiB; nothing was imported.')); return; }
+    try {
+      const payload = JSON.parse(await file.text());
+      if (payload.app !== 'LIZZSTAR' || !Array.isArray(payload.favorites) || !Array.isArray(payload.progress)) throw new Error('invalid backup');
+      const keys = { favorites: 'lizzstar-favorites', progress: 'lizzstar-progress', quizHistory: 'lizzstar-quiz-history', observations: 'lizzstar-observations', stories: 'lizzstar-stories', photoChecklist: 'lizzstar-photo-checklist' };
+      Object.entries(keys).forEach(([field, key]) => { if (payload[field] !== undefined && !Array.isArray(payload[field])) throw new Error(`invalid ${field}`); });
+      if (!confirm(choose('导入将替换当前浏览器中的对应数据。建议先导出备份。是否继续？', 'Importing will replace matching data in this browser. Export a backup first if needed. Continue?'))) return;
+      let saved = true;
+      Object.entries(keys).forEach(([field, key]) => { if (payload[field] !== undefined) saved = writeStore(key, payload[field], true) && saved; });
+      if (typeof payload.familyMode === 'boolean') saved = writeStore('lizzstar-family-mode', payload.familyMode, true) && saved;
+      if (!saved) throw new Error('storage unavailable');
+      state.favorites = new Set(payload.favorites); state.progress = new Set(payload.progress);
+      renderPersonal(); renderLessons(); renderPhotoChecklist(); toast(choose('备份导入成功。', 'Backup imported successfully.'));
+    } catch (error) { toast(error.message === 'storage unavailable' ? choose('浏览器存储不可用，导入未完成；请立即导出当前数据并检查存储空间。', 'Browser storage is unavailable and import did not complete. Export current data and check storage settings.') : choose('这不是有效的 LIZZSTAR 备份，未覆盖任何数据。', 'This is not a valid LIZZSTAR backup; no data was replaced.')); }
+  }
+
+  /* 全站搜索与24个真实探索入口 */
+  function searchIndex() {
+    const labs = [['spectrum', '光谱与多普勒', 'Spectra and Doppler'], ['evolution', '恒星演化', 'Stellar evolution'], ['distance', '视差与测距', 'Parallax and distance'], ['gravity', '双星与引力', 'Binaries and gravity'], ['hr', '赫罗图', 'H–R diagram'], ['kepler', '开普勒轨道', 'Kepler orbits'], ['magnitude', '星等距离模数', 'Distance modulus'], ['telescope', '望远镜口径', 'Telescope aperture']];
+    return [
+      ...DATA.stars.map(item => ({ type: 'star', id: item.id, title: pick(item, 'name'), subtitle: `${item.latin} · ${pick(item, 'feature')}`, category: choose('恒星', 'Stars') })),
+      ...DATA.constellations.map(item => ({ type: 'constellation', id: item.id, title: pick(item, 'name'), subtitle: `${item.latin} · ${item.abbr} · ${pick(item, 'feature')}`, category: choose('星座', 'Constellations') })),
+      ...DATA.lessons.map(item => ({ type: 'lesson', id: item.id, title: `${item.id} · ${pick(item, 'title')}`, subtitle: pick(item, 'summary'), category: choose('课程', 'Lessons') })),
+      ...DATA.glossary.map(item => ({ type: 'term', id: item.id, title: LIZZ.language === 'en' ? item.en : item.term, subtitle: `${LIZZ.language === 'en' ? item.term : item.en} · ${pick(item, 'simple')}`, category: choose('术语', 'Glossary') })),
+      ...DATA.articles.map(item => ({ type: 'article', id: item.id, title: pick(item, 'title'), subtitle: pick(item, 'kicker'), category: choose('浪漫阅读', 'Library') })),
+      ...DATA.deepSky.map(item => ({ type: 'deepsky', id: item.id, title: pick(item, 'name'), subtitle: pick(item, 'summary'), category: choose('深空天体', 'Deep sky') })),
+      ...DATA.photographyGuides.map(item => ({ type: 'photo', id: item.id, title: pick(item, 'title'), subtitle: pick(item, 'subtitle'), category: choose('摄影教程', 'Photography') })),
+      ...labs.map(item => ({ type: 'lab', id: item[0], title: choose(item[1], item[2]), subtitle: choose('交互计算实验', 'Interactive physics lab'), category: choose('实验', 'Labs') })),
+      ...(DATA.mnemonics || []).map((item, index) => ({ type: 'mnemonic', id: String(index), title: pick(item, 'title'), subtitle: `${pick(item, 'topic')} · ${pick(item, 'phrase')}`, category: choose('星语助记', 'Mnemonics') })),
+      ...DATA.quotes.map(item => ({ type: 'quote', id: item.id, title: pick(item, 'text'), subtitle: `${item.author} · ${item.source}`, category: choose('群星名言', 'Quotations') })),
+      ...(DATA.starWishes || []).map(item => ({ type: 'wish', id: item.id, title: pick(item, 'text'), subtitle: pick(item, 'source'), category: choose('今日星愿', 'Star wishes') })),
+      ...DATA.cultures.map(item => ({ type: 'culture', id: item.id, title: pick(item, 'name'), subtitle: pick(item, 'title'), category: choose('文化', 'Cultures') }))
+    ];
+  }
+  function performSearch(query) {
+    const box = $('#search-results'); const q = query.trim().toLowerCase();
+    if (!q) { box.hidden = true; $('#global-search').setAttribute('aria-expanded', 'false'); state.searchResults = []; return; }
+    state.searchResults = searchIndex().filter(item => `${item.title}${item.subtitle}${item.category}`.toLowerCase().includes(q)).slice(0, 10);
+    box.innerHTML = state.searchResults.length ? state.searchResults.map((item, index) => `<button class="search-result" type="button" data-result="${index}"><span><strong>${escapeHTML(item.title)}</strong><small>${escapeHTML(item.subtitle).slice(0, 90)}</small></span><span>${escapeHTML(item.category)}</span></button>`).join('') : `<div class="search-empty">${choose('没有找到匹配内容。试试英文名、课程编号或更短的关键词。', 'No results. Try an English name, lesson ID or shorter query.')}</div>`;
+    box.hidden = false; $('#global-search').setAttribute('aria-expanded', 'true');
+  }
+  function openSearchResult(item) {
+    $('#search-results').hidden = true; $('#global-search').setAttribute('aria-expanded', 'false'); $('#global-search').value = '';
+    if (['star', 'constellation', 'term', 'article', 'deepsky', 'lesson', 'photo', 'lab', 'mnemonic', 'quote', 'wish'].includes(item.type)) navigate(item.type, item.id);
+    if (item.type === 'culture') { state.culture = item.id; renderCulture(); section('cultures'); }
+  }
+  function renderTopics() {
+    const topics = [
+      ['今夜亮星', 'Tonight’s bright stars', '#tonight'], [`${DATA.constellations.length}星座目录`, `${DATA.constellations.length} constellations`, '#constellation-grid'], [`${DATA.stars.length}颗亮星`, `${DATA.stars.length} bright stars`, '#star-grid'], ['每日一星座', 'Daily constellation', '#home'],
+      ['三垣四象', 'Chinese asterisms', '#cultures'], ['世界星空文化', 'World sky cultures', '#cultures'], ['四季认星', 'Seasonal stars', '#seasons'], ['星名辞典', 'Star names', '#star-names-body'],
+      ['观星入门', 'Beginner course', '#learning'], ['大学专业路线', 'University route', '#learning'], ['术语词典', 'Glossary', '#glossary'], ['浪漫文库', 'Starlit library', '#library'],
+      ['群星名言', 'Voices under stars', '#quote-grid'], ['银河摄影', 'Milky Way photography', '#photo/milky-way'], ['星轨摄影', 'Star-trail photography', '#photo/star-trails'], ['深空摄影', 'Deep-sky photography', '#photo/deep-sky'],
+      ['流星雨摄影', 'Meteor photography', '#photo/meteor-shower'], ['日月食摄影', 'Eclipse photography', '#photo/lunar-eclipse'], ['光谱密码', 'Spectral lab', '#lab/spectrum'], ['恒星演化', 'Stellar evolution', '#lab/evolution'],
+      ['宇宙测距', 'Cosmic distance', '#lab/distance'], ['开普勒轨道', 'Kepler orbits', '#lab/kepler'], ['观测手账', 'Observation journal', '#observatory'], ['导出我的宇宙', 'Export my data', '#observatory']
+    ];
+    $('#topic-grid').innerHTML = topics.map((item, index) => `<a class="topic-link" href="${item[2]}"><span>${String(index + 1).padStart(2, '0')}</span>${choose(item[0], item[1])}</a>`).join('');
+  }
+
+  /* 鼠标星辰：保留浪漫轨迹，减少动画与触屏自动停用 */
+  function initStarCursor() {
+    const cursorCanvas = $('#star-cursor');
+    if (!cursorCanvas || !matchMedia('(pointer: fine)').matches || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const ctx = cursorCanvas.getContext('2d'); if (!ctx) return;
+    const particles = []; const colors = ['#ffe7c6', '#edc59c', '#d8c6ff', '#fff7e8']; let previous = null; let frame = 0;
+    function resize() { const ratio = Math.min(devicePixelRatio || 1, 2); cursorCanvas.width = Math.round(innerWidth * ratio); cursorCanvas.height = Math.round(innerHeight * ratio); ctx.setTransform(ratio, 0, 0, ratio, 0, 0); }
+    function sparkle(size) { ctx.beginPath(); ctx.moveTo(0, -size); ctx.quadraticCurveTo(0, 0, size, 0); ctx.quadraticCurveTo(0, 0, 0, size); ctx.quadraticCurveTo(0, 0, -size, 0); ctx.quadraticCurveTo(0, 0, 0, -size); ctx.fill(); }
+    function animate() {
+      if (document.hidden) { frame = 0; return; }
+      ctx.clearRect(0, 0, innerWidth, innerHeight);
+      for (let index = particles.length - 1; index >= 0; index--) {
+        const p = particles[index]; p.x += p.vx; p.y += p.vy; p.vy += .004; p.rotation += p.spin; p.life -= p.decay;
+        if (p.life <= 0) { particles.splice(index, 1); continue; }
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rotation); ctx.globalAlpha = p.life * .82; ctx.fillStyle = p.color; ctx.shadowColor = p.color; ctx.shadowBlur = p.sparkle ? 10 : 5;
+        if (p.sparkle) sparkle(p.size * (1.1 + p.life)); else { ctx.beginPath(); ctx.arc(0, 0, p.size * p.life, 0, Math.PI * 2); ctx.fill(); } ctx.restore();
+      }
+      frame = particles.length ? requestAnimationFrame(animate) : 0;
+    }
+    addEventListener('pointermove', event => {
+      if (event.pointerType !== 'mouse') return;
+      if (previous && Math.hypot(event.clientX - previous.x, event.clientY - previous.y) < 6) return;
+      previous = { x: event.clientX, y: event.clientY };
+      for (let index = 0; index < 2; index++) particles.push({ x: event.clientX + (Math.random() - .5) * 12, y: event.clientY + (Math.random() - .5) * 10, vx: (Math.random() - .5) * .65, vy: -.15 - Math.random() * .45, life: 1, decay: .018 + Math.random() * .018, size: 1.5 + Math.random() * 2.2, spin: (Math.random() - .5) * .08, rotation: Math.random() * Math.PI, color: colors[Math.floor(Math.random() * colors.length)], sparkle: Math.random() > .42 });
+      if (particles.length > 100) particles.splice(0, particles.length - 100); if (!frame) frame = requestAnimationFrame(animate);
+    }, { passive: true });
+    addEventListener('resize', resize, { passive: true }); document.addEventListener('mouseleave', () => { previous = null; });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && particles.length && !frame) frame = requestAnimationFrame(animate); }); resize();
+  }
+
+  function renderAll() {
+    renderFacts(); renderDaily(); renderConstellationFilters(); renderMap(); renderMapDetail(); renderConstellationGrid(); renderStarGrid(); renderStarNames();
+    renderSeason(); renderSeasonTable(); renderCulture(); renderMnemonics(); renderLessons(); renderGlossaryCategories(); renderGlossary(); renderLibrary(); renderPhotography(); renderPhotoChecklist(); renderTopics();
+    setupStoryMaker(); renderPersonal(); updateSpectrum(); updateEvolution(); updateDistance(); updateGravity(); updateKepler(); updateMagnitude(); updateTelescope();
+    $('#language-toggle').textContent = LIZZ.language === 'en' ? '中' : 'EN';
+    $('#language-toggle').setAttribute('aria-label', LIZZ.language === 'en' ? '切换到中文' : 'Switch to English');
+    $('#family-mode').setAttribute('aria-label', document.body.classList.contains('family-mode')
+      ? choose('退出亲子阅读', 'Exit family reading')
+      : choose('亲子阅读', 'Family reading'));
+    document.title = LIZZ.language === 'en' ? 'LIZZSTAR | Every star has an origin' : 'LIZZSTAR｜让每一颗星，都有来处';
+  }
+
+  function setupEvents() {
+    document.addEventListener('click', event => {
+      const target = event.target.closest('button, a'); if (!target) return;
+      if (target.dataset.openStar) navigate('star', target.dataset.openStar);
+      else if (target.dataset.openConstellation) navigate('constellation', target.dataset.openConstellation);
+      else if (target.dataset.openTerm) navigate('term', target.dataset.openTerm);
+      else if (target.dataset.openArticle) navigate('article', target.dataset.openArticle);
+      else if (target.dataset.openDeepsky) navigate('deepsky', target.dataset.openDeepsky);
+      else if (target.dataset.openLesson) navigate('lesson', target.dataset.openLesson);
+      else if (target.dataset.openLab) navigate('lab', target.dataset.openLab);
+      else if (target.dataset.openMnemonic !== undefined) openMnemonic(Number(target.dataset.openMnemonic));
+      else if (target.dataset.favorite) toggleFavorite(target.dataset.favorite);
+      else if (target.dataset.removeFavorite) toggleFavorite(target.dataset.removeFavorite);
+      else if (target.dataset.completeLesson) toggleLessonComplete(target.dataset.completeLesson);
+      else if (target.dataset.quizAnswer !== undefined) answerLessonQuestion(target);
+      else if (target.dataset.depth) { state.lessonDepth = target.dataset.depth; openLesson(state.selectedLesson); }
+      else if (target.dataset.photo) { if ($('#star-dialog').open) $('#star-dialog').close(); navigate('photo', target.dataset.photo); }
+      else if (target.dataset.showDiagram) { $('#star-dialog').close(); selectConstellation(target.dataset.showDiagram, true); }
+      else if (target.id === 'submit-lesson-quiz') submitLessonQuiz();
+      else if (target.dataset.deleteObservation) { const items = readStore('lizzstar-observations', []).filter(item => String(item.id) !== target.dataset.deleteObservation); if (writeStore('lizzstar-observations', items)) renderObservations(); }
+      else if (target.dataset.deleteStory) { const items = readStore('lizzstar-stories', []).filter(item => String(item.id) !== target.dataset.deleteStory); if (writeStore('lizzstar-stories', items)) renderStories(); }
+      else if (target.dataset.resetLab === 'kepler') { $('#orbit-distance').value = 1; $('#orbit-mass').value = 1; updateKepler(); }
+      else if (target.dataset.resetLab === 'magnitude') { $('#apparent-mag').value = 5; $('#absolute-mag').value = 5; updateMagnitude(); }
+      else if (target.dataset.resetLab === 'telescope') { $('#telescope-aperture').value = 100; updateTelescope(); }
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') $('#search-results').hidden = true;
+      const tab = event.target.closest('[role="tab"]');
+      if (tab && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+        const tabs = $$('[role="tab"]', tab.closest('[role="tablist"]'));
+        const current = tabs.indexOf(tab);
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (current + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+        event.preventDefault(); tabs[next].focus(); tabs[next].click();
+      }
+      if (event.target.id === 'global-search' && event.key === 'ArrowDown') { const first = $('.search-result', $('#search-results')); if (first) { event.preventDefault(); first.focus(); } }
+    });
+    $('#dialog-close').addEventListener('click', () => $('#star-dialog').close());
+    $('#star-dialog').addEventListener('click', event => { if (event.target !== event.currentTarget) return; const rect = event.currentTarget.getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) event.currentTarget.close(); });
+    $('#star-dialog').addEventListener('close', () => { if (/^#(star|constellation|term|article|deepsky)\//.test(location.hash)) history.replaceState(null, '', `#${state.currentSection}`); lastDialogFocus?.focus?.(); });
+    canvas?.addEventListener('pointermove', event => { canvas.style.cursor = nearestPoint(event) ? 'pointer' : 'crosshair'; });
+    canvas?.addEventListener('click', event => { const point = nearestPoint(event); if (!point) return; if (point.star.starId) navigate('star', point.star.starId); else selectConstellation(point.constellation.id); });
+    $('#constellation-filters').addEventListener('click', event => { const button = event.target.closest('[data-id]'); if (button) selectConstellation(button.dataset.id); });
+    $('#map-pagination').addEventListener('click', event => {
+      const button = event.target.closest('[data-map-page]');
+      if (!button || button.disabled) return;
+      const page = Number(button.dataset.mapPage);
+      if (Number.isInteger(page)) { state.mapPage = page; renderMap(); }
+    });
+    $('#reset-map').addEventListener('click', () => selectConstellation('all'));
+    addEventListener('resize', LIZZ.debounce(renderMap, 140), { passive: true });
+    $('#star-filter').addEventListener('input', LIZZ.debounce(event => renderStarGrid(event.target.value)));
+    $('#constellation-filter').addEventListener('input', LIZZ.debounce(event => { state.constellationQuery = event.target.value.trim(); state.constellationLimit = 24; renderConstellationGrid(); }));
+    $('#constellation-more').addEventListener('click', () => { state.constellationLimit += 24; renderConstellationGrid(); });
+    $('#season-tabs').addEventListener('click', event => { const button = event.target.closest('[data-season]'); if (button) { state.season = button.dataset.season; renderSeason(); } });
+    $('#season-time').addEventListener('change', renderSeason);
+    $('#culture-tabs').addEventListener('click', event => { const button = event.target.closest('[data-culture]'); if (button) { state.culture = button.dataset.culture; renderCulture(); } });
+    $('#lab-tabs').addEventListener('click', event => { const button = event.target.closest('[data-lab]'); if (button) selectLab(button.dataset.lab); });
+    [['temperature', updateSpectrum], ['radial-velocity', updateSpectrum], ['stellar-mass', updateEvolution], ['parallax', updateDistance], ['mass-ratio', updateGravity], ['eccentricity', updateGravity], ['orbit-distance', updateKepler], ['orbit-mass', updateKepler], ['apparent-mag', updateMagnitude], ['absolute-mag', updateMagnitude], ['telescope-aperture', updateTelescope]].forEach(([id, fn]) => $(`#${id}`).addEventListener('input', fn));
+    $('#path-tabs').addEventListener('click', event => { const button = event.target.closest('[data-path]'); if (button) { state.path = button.dataset.path; renderLessons(); } });
+    $('#continue-lesson').addEventListener('click', () => { const next = DATA.lessons.find(item => !state.progress.has(item.id)) || DATA.lessons[0]; if (next) navigate('lesson', next.id); });
+    $('#glossary-search').addEventListener('input', LIZZ.debounce(event => { state.glossaryQuery = event.target.value.trim(); state.glossaryLimit = 24; renderGlossary(); }));
+    $('#glossary-category').addEventListener('change', event => { state.glossaryCategory = event.target.value; state.glossaryLimit = 24; renderGlossary(); });
+    $('#glossary-more').addEventListener('click', () => { state.glossaryLimit += 24; renderGlossary(); });
+    $('#photo-calculate').addEventListener('click', calculatePhotoExposure);
+    $('#photo-checklist').addEventListener('change', event => { if (!event.target.dataset.photoCheck) return; const checked = new Set(readStore('lizzstar-photo-checklist', [])); if (event.target.checked) checked.add(event.target.dataset.photoCheck); else checked.delete(event.target.dataset.photoCheck); writeStore('lizzstar-photo-checklist', [...checked]); });
+    $('#print-photo-guide').addEventListener('click', () => { document.body.classList.add('print-photo'); print(); });
+    addEventListener('afterprint', () => document.body.classList.remove('print-photo', 'print-progress'));
+    $('#mnemonic-card').addEventListener('click', () => { state.mnemonicFlipped = !state.mnemonicFlipped; renderMnemonicDeck(); });
+    $('#mnemonic-flip').addEventListener('click', () => { state.mnemonicFlipped = !state.mnemonicFlipped; renderMnemonicDeck(); });
+    $('#mnemonic-prev').addEventListener('click', () => openMnemonic(state.mnemonicIndex - 1, false));
+    $('#mnemonic-next').addEventListener('click', () => openMnemonic(state.mnemonicIndex + 1, false));
+    $('#mnemonic-random').addEventListener('click', () => { const total = (DATA.mnemonics || []).length; if (total) openMnemonic(Math.floor(Math.random() * total), false); });
+    $('#mnemonic-open').addEventListener('click', openMnemonicLink);
+    $('#wish-next').addEventListener('click', () => { state.wishOffset += 1; renderStarWish(); });
+    $('#wish-copy').addEventListener('click', copyStarWish);
+    $('#global-search').addEventListener('input', LIZZ.debounce(event => performSearch(event.target.value)));
+    $('#search-form').addEventListener('submit', event => { event.preventDefault(); if (state.searchResults[0]) openSearchResult(state.searchResults[0]); else performSearch($('#global-search').value); });
+    $('#search-results').addEventListener('click', event => { const button = event.target.closest('[data-result]'); if (button) openSearchResult(state.searchResults[Number(button.dataset.result)]); });
+    document.addEventListener('click', event => { if (!event.target.closest('#search-form') && !event.target.closest('#search-results')) { $('#search-results').hidden = true; $('#global-search').setAttribute('aria-expanded', 'false'); } });
+    $('#observation-form').addEventListener('submit', event => { event.preventDefault(); const items = readStore('lizzstar-observations', []); items.unshift({ id: Date.now(), date: $('#observation-date').value, location: $('#observation-location').value.trim(), target: $('#observation-target').value.trim(), seeing: $('#observation-seeing').value, notes: $('#observation-notes').value.trim() }); if (writeStore('lizzstar-observations', items.slice(0, 100))) { event.target.reset(); $('#observation-date').value = LIZZ.getLocalDate(); renderObservations(); toast(choose('观测记录已保存在本机。', 'Observation saved on this device.')); } });
+    $('#story-form').addEventListener('submit', event => { event.preventDefault(); const star = byId(DATA.stars, $('#story-star').value); const culture = byId(DATA.cultures, $('#story-culture').value); const items = readStore('lizzstar-stories', []); items.unshift({ id: Date.now(), star: star ? pick(star, 'name') : '', culture: culture ? pick(culture, 'name') : '', title: $('#story-title').value.trim(), text: $('#story-text').value.trim() }); if (writeStore('lizzstar-stories', items.slice(0, 50))) { event.target.reset(); renderStories(); toast(choose('你的星空故事已保存。', 'Your star story has been saved.')); } });
+    $('#export-data').addEventListener('click', exportPersonalData);
+    $('#import-data-button').addEventListener('click', () => $('#import-data').click());
+    $('#import-data').addEventListener('change', event => { importPersonalData(event.target.files[0]); event.target.value = ''; });
+    $('#print-progress').addEventListener('click', () => { document.body.classList.add('print-progress'); print(); });
+    $('#print-lesson').addEventListener('click', () => print());
+    $('#language-toggle').addEventListener('click', () => LIZZ.setLanguage(LIZZ.language === 'en' ? 'zh' : 'en'));
+    document.addEventListener('lizz:language', () => { renderAll(); LIZZ.applyLanguage(LIZZ.language); LIZZ_SKY.render(); if (state.selectedLesson) openLesson(state.selectedLesson); });
+    const familyButton = $('#family-mode');
+    familyButton.addEventListener('click', () => {
+      const active = document.body.classList.toggle('family-mode');
+      familyButton.setAttribute('aria-pressed', String(active));
+      familyButton.setAttribute('aria-label', active ? choose('退出亲子阅读', 'Exit family reading') : choose('亲子阅读', 'Family reading'));
+      familyButton.lastChild.textContent = active ? choose(' 退出亲子阅读', ' Exit family reading') : choose(' 亲子阅读', ' Family reading');
+      writeStore('lizzstar-family-mode', active);
+      if (active) state.lessonDepth = 'intuitive';
+      if (state.selectedLesson) openLesson(state.selectedLesson);
+    });
+    if (readStore('lizzstar-family-mode', false)) { document.body.classList.add('family-mode'); familyButton.setAttribute('aria-pressed', 'true'); familyButton.lastChild.textContent = choose(' 退出亲子阅读', ' Exit family reading'); }
+    $('#menu-toggle').addEventListener('click', () => { const open = $('#main-nav').classList.toggle('open'); $('#menu-toggle').setAttribute('aria-expanded', String(open)); });
+    $$('.nav-link').forEach(link => link.addEventListener('click', () => { $('#main-nav').classList.remove('open'); $('#menu-toggle').setAttribute('aria-expanded', 'false'); }));
+    addEventListener('scroll', () => $('#site-header').classList.toggle('scrolled', scrollY > 30), { passive: true });
+    addEventListener('hashchange', handleRoute);
+    const observer = new IntersectionObserver(entries => entries.forEach(entry => { if (entry.isIntersecting) { state.currentSection = entry.target.id; $$('.nav-link').forEach(link => link.classList.toggle('active', link.getAttribute('href') === `#${entry.target.id}`)); } }), { rootMargin: '-25% 0px -65% 0px' });
+    ['tonight', 'atlas', 'seasons', 'cultures', 'physics', 'learning', 'glossary', 'library', 'photography', 'observatory'].forEach(id => { const node = document.getElementById(id); if (node) observer.observe(node); });
+  }
+
+  function initialize() {
+    LIZZ.initLanguage(); setupEvents(); renderAll();
+    $('#observation-date').value = LIZZ.getLocalDate();
+    LIZZ_SKY.init(DATA, id => navigate('star', id));
+    initStarCursor(); LIZZ.applyLanguage(LIZZ.language); handleRoute();
+    const missing = ['stars', 'constellations', 'lessons', 'glossary', 'photographyGuides'].filter(key => !DATA[key].length);
+    if (missing.length) setTimeout(() => toast(choose(`部分内容文件未能载入：${missing.join('、')}。其他板块仍可使用。`, `Some content files did not load: ${missing.join(', ')}. Other sections remain available.`)), 400);
+  }
+  initialize();
+})();
