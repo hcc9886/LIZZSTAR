@@ -18,56 +18,26 @@ window.LIZZ = (() => {
     toastTimer = setTimeout(() => node.classList.remove('show'), 2800);
   }
 
+  const storeFields = {
+    'lizzstar-favorites': 'favorites', 'lizzstar-progress': 'progress', 'lizzstar-quiz-history': 'quizHistory',
+    'lizzstar-observations': 'observations', 'lizzstar-stories': 'stories', 'lizzstar-photo-checklist': 'photoChecklist',
+    'lizzstar-family-mode': 'familyMode', 'lizzstar-language': 'language', 'lizzstar-sky-settings': 'skySettings'
+  };
+  const storeField = key => storeFields[key] || (window.LIZZ_SCHEMA.FIELDS.includes(key) ? key : null);
+
   function readStore(key, fallback) {
-    try {
-      const raw = localStorage.getItem(key);
-      if (raw === null) return fallback;
-      const value = JSON.parse(raw);
-      return value ?? fallback;
-    } catch (error) {
-      console.warn(`无法读取本地数据 ${key}`, error);
-      return fallback;
-    }
+    const field = storeField(key);
+    return field && window.LIZZSTORE ? window.LIZZSTORE.get(field, fallback) : fallback;
   }
 
   function writeStore(key, value, quiet = false) {
-    try {
-      localStorage.setItem(key, JSON.stringify(value));
-      return true;
-    } catch (error) {
-      console.warn(`无法保存本地数据 ${key}`, error);
-      if (!quiet) toast(currentLanguage === 'en' ? 'Browser storage is unavailable. Your change was not saved.' : '浏览器存储不可用，本次更改尚未保存。请导出数据后检查浏览器设置。');
-      return false;
+    const field = storeField(key);
+    const saved = field && window.LIZZSTORE ? window.LIZZSTORE.set(field, value) : false;
+    if (!saved) {
+      console.warn(`无法保存本地数据 ${key}`);
+      if (!quiet) toast(currentLanguage === 'en' ? 'Browser storage is unavailable or the data is invalid. Your change was not saved.' : '浏览器存储不可用或数据格式无效，本次更改尚未保存。请导出数据后检查浏览器设置。');
     }
-  }
-
-  function migrateStorage() {
-    if (readStore('lizzstar-migration-v2', false)) return;
-    const copies = {
-      'alioth-favorites': 'lizzstar-favorites',
-      'alioth-observations': 'lizzstar-observations',
-      'alioth-stories': 'lizzstar-stories',
-      'alioth-family-mode': 'lizzstar-family-mode'
-    };
-    Object.entries(copies).forEach(([oldKey, newKey]) => {
-      if (readStore(newKey, null) !== null) return;
-      const value = readStore(oldKey, null);
-      if (value !== null) writeStore(newKey, value, true);
-    });
-    if (readStore('lizzstar-progress', null) === null) {
-      const old = readStore('alioth-progress', null);
-      if (old) {
-        const maps = {
-          beginner: ['L01', 'L02', 'L03', 'L04', 'L05', 'L06'],
-          culture: ['L33', 'L34', 'L35', 'L36', 'L37', 'L38'],
-          physics: ['L17', 'L18', 'L19', 'L20', 'L21', 'L22']
-        };
-        const completed = [];
-        Object.entries(maps).forEach(([path, ids]) => (old[path] || []).forEach(index => { if (ids[index]) completed.push(ids[index]); }));
-        writeStore('lizzstar-progress', completed, true);
-      }
-    }
-    writeStore('lizzstar-migration-v2', true, true);
+    return saved;
   }
 
   const ui = {
@@ -75,7 +45,15 @@ window.LIZZ = (() => {
     'hero.lead': ['从第一次认出北斗，到读懂光谱、引力与宇宙学；从一篇星空诗，到亲手拍下银河。LIZZSTAR 用系统课程、真实工具和浪漫故事，陪你走完自己的星光旅程。', 'From recognizing the Big Dipper to reading spectra, gravity and cosmology; from a poem about the sky to photographing the Milky Way—LIZZSTAR guides your journey with structured courses, real tools and romantic stories.'],
     'hero.start': ['从第一课开始 ↗', 'Begin with lesson one ↗'],
     'hero.tonight': ['看看今晚的星空', 'Explore tonight’s sky'],
-    'hero.photo': ['学习天文摄影', 'Learn astrophotography']
+    'hero.photo': ['学习天文摄影', 'Learn astrophotography'],
+    'goal.identify': ['我想认星', 'Identify stars'],
+    'goal.identifyNote': ['从亮星与几何形状开始', 'Start with bright anchors and shapes'],
+    'goal.learn': ['我想学知识', 'Learn the science'],
+    'goal.learnNote': ['沿能力阶梯系统学习', 'Follow the four-step ability ladder'],
+    'goal.events': ['我想看天象', 'Plan for sky events'],
+    'goal.eventsNote': ['查时间、方向与可见条件', 'Check timing, direction and visibility'],
+    'goal.photo': ['我想拍星空', 'Photograph the sky'],
+    'goal.photoNote': ['按条件选择器材与参数', 'Match equipment and settings to conditions']
   };
 
   /* 静态 HTML 文本采用整段映射，动态内容由各渲染函数直接双语输出。 */
@@ -112,6 +90,21 @@ window.LIZZ = (() => {
     '结合星等、颜色、相对角度和周边图案交叉确认。单凭“像不像”很容易把不同星群混淆。': 'Cross-check magnitude, colour, angles and nearby patterns; resemblance alone is unreliable.',
     '四季方位速查': 'Seasonal field guide', '季节': 'Season', '优先观察方向': 'Preferred direction', '核心路标': 'Key signposts', '辨认特征': 'Recognition clues',
     '适用范围': 'Scope', '本板块适用于北半球中纬度约 25°–45°N 的一般认星，时间按当地标准时理解。实际位置会随日期、纬度、经度和夏令时变化；山地与建筑也会遮住低空目标。': 'For general observing from roughly 25°–45°N using local standard time. Actual positions vary with date, location and daylight-saving time; terrain can hide low targets.',
+    '把星形变成可复核的认星步骤': 'Turn constellation shapes into checkable recognition steps',
+    '季节、时间和坐标只用于本地教学估算；图形是形态示意，遮挡是均匀扇区近似，不构成实时可见性或导航保证。': 'Season, time and coordinates support local teaching estimates only. Shapes are schematic and obstruction is a uniform-sector approximation, not a visibility or navigation guarantee.',
+    '北半球': 'Northern hemisphere', '南半球': 'Southern hemisphere', '当地观察时刻': 'Local observing time',
+    '18:00 至次日 06:00；日期沿用上方星空表单。': '18:00 to 06:00 the next day; the date comes from the sky form above.',
+    '遮挡掩膜测试': 'Obstruction-mask test',
+    '选择当前季节的锚点，输入障碍物的近似高度、中心方位与扇区宽度。模型不测量地形，也不判断天气。': 'Choose a seasonal anchor and enter an approximate obstacle height, bearing and sector width. The model measures no terrain and forecasts no weather.',
+    '目标': 'Target', '障碍高度（°）': 'Obstacle height (°)', '中心方位（°）': 'Sector bearing (°)', '扇区宽度（°）': 'Sector width (°)',
+    '方位 0° 为北、90° 为东。宽度 0° 表示中心两侧各 0.5° 的窄扇区；目标不在地平线以上时不评估遮挡。': 'Azimuth is 0° north and 90° east. Width 0° means a narrow sector of ±0.5°; obstruction is not evaluated for targets at or below the horizon.',
+    '无标签连线猜测': 'Unlabelled line-guessing practice',
+    '先凭形态选择星点，再检查精确率与召回率。字母只标识星点，不提前泄露恒星名称。': 'Choose points by shape, then compare precision and recall. Letters identify points without revealing star names.',
+    '检查猜测': 'Check guess', '清空重画': 'Clear and redraw',
+    '无器材南北定向方法复核': 'Review no-equipment north/south methods',
+    '只选择你实际能辨认的星群。结果用于比较方法和失效条件，不替代地图、GNSS 或经磁偏角校正的指南针。': 'Select only cues you can actually identify. Results compare methods and failure conditions; they do not replace a map, GNSS or a declination-corrected compass.',
+    '能看到北斗斗口两星': 'I can identify both Big Dipper pointer stars', '能看到仙后座 W / M 形': 'I can recognise Cassiopeia’s W / M',
+    '能看到南十字': 'I can recognise the Southern Cross', '能看到半人马座 α、β': 'I can recognise Alpha and Beta Centauri', '复核当前方法': 'Review current method',
     '同一束星光，照亮不同的梦': 'One starlight, many dreams',
     '现代星座边界由国际天文学联合会划定；各文化的星群、神话和象征体系则各有历史，不能简单视为同一个故事的不同译名。': 'The IAU defines modern constellation boundaries. Cultural asterisms and traditions have their own histories and are not merely translations of one story.',
     '三垣、四象与二十八宿': 'Three Enclosures, Four Symbols and Twenty-Eight Mansions',
@@ -130,6 +123,12 @@ window.LIZZ = (() => {
     '我的恒星收藏': 'My favourite stars', '观测手账': 'Observation journal', '本地保存': 'Saved locally',
     '日期': 'Date', '地点': 'Location', '观察目标': 'Target', '天空条件': 'Sky conditions', '观察笔记': 'Observing notes',
     '保存这次观测': 'Save observation', '我的星空故事创作室': 'My star-story studio', '科学为骨，想象为翼': 'Science as bones, imagination as wings',
+    'Bortle 光害（可选）': 'Bortle skyglow (optional)', '未估计': 'Not estimated', '1 · 极暗': '1 · Extremely dark', '2 · 很暗': '2 · Very dark', '3 · 暗': '3 · Dark', '4 · 郊区过渡': '4 · Rural/suburban transition', '5 · 郊区': '5 · Suburban', '6 · 明亮郊区': '6 · Bright suburban', '7 · 郊区 / 城市边缘': '7 · Suburban/urban edge', '8 · 城市': '8 · City', '9 · 市中心': '9 · Inner city',
+    '极限星等（可选）': 'Limiting magnitude (optional)', '例如 5.5': 'e.g. 5.5', '观测时长（分钟）': 'Duration (minutes)', '例如 45': 'e.g. 45', '器材（可选）': 'Equipment (optional)', '肉眼、双筒或望远镜': 'Eyes, binoculars or telescope',
+    '纬度（可选，北正南负）': 'Latitude (optional; north positive)', '经度（可选，东正西负）': 'Longitude (optional; east positive)', '关联目标计划 ID（可选）': 'Related target-plan ID (optional)', '例如 target-…': 'e.g. target-…',
+    '可复核证据': 'Checkable evidence', '素描、照片文件名、看到的星数、定位步骤或测量结果…': 'Sketch, image filename, star count, locating steps or measurements…', '这次记录可支持哪些护照能力？': 'Which passport abilities can this record support?',
+    '勾选只表示这份记录可能相关；能力等级仍需自行评估，不自动升级。': 'Selecting an ability only marks a possible link; levels remain self-assessed and never upgrade automatically.',
+    '把想看的星空，变成可复核的计划': 'Turn a sky goal into a checkable plan', '目标与地点均由你手工记录；不使用实时光害地图，也不判断天气、通行权限或野外安全。': 'Targets and sites are recorded manually. No live light-pollution map, weather, access permission or field-safety assessment is used.',
     '选择恒星': 'Choose a star', '文化视角': 'Cultural perspective', '故事标题': 'Story title', '故事正文': 'Story text', '保存我的故事': 'Save my story',
     '从学习者成为真实观测的贡献者': 'From learner to citizen scientist',
     '熟悉认星后，可以参与全球夜空光害监测或浏览天文公众科学项目。参与前请阅读项目方法与安全说明。': 'After learning the sky, consider night-sky monitoring or citizen-science projects. Read each project’s method and safety guidance first.',
@@ -148,6 +147,12 @@ window.LIZZ = (() => {
     '外圈：地平线': 'Outer ring: horizon', '中心：天顶': 'Centre: zenith', '北在上、东在左，符合仰视天空方向': 'North up, east left—as seen when looking up', '当前可见目标': 'Currently visible targets',
     '按视星等排序。点击目标阅读完整档案，高度低于设定值的恒星不会显示。': 'Sorted by apparent magnitude. Select a target for its full profile; stars below the chosen altitude are hidden.',
     '计算边界': 'Calculation limits', '星图使用精选亮星 J2000 坐标、岁差与恒星时近似转换，不是完整天球星表或精密星历。未完整处理章动、光行差、地形遮挡、个人视力与大气消光；不可用于望远镜自动指向或导航。': 'This selected-star map uses J2000 coordinates, approximate precession and sidereal time. It is not a full catalogue or precision ephemeris. Nutation, aberration, terrain, eyesight and atmospheric extinction are not fully modelled; do not use it for automated telescope pointing or navigation.',
+    '从日落到黎明，把条件算清楚': 'From sunset to dawn, understand the conditions',
+    '沿用上方时间与经纬度；点击后再计算，不在页面加载时运行重型星历。': 'Uses the time and coordinates above. Calculations run only after you request them, not during page load.',
+    '事件搜索范围': 'Event search range', '未来 30 天': 'Next 30 days', '未来 90 天': 'Next 90 days', '未来 180 天': 'Next 180 days', '未来 365 天': 'Next 365 days',
+    '云量（手工输入，%）': 'Cloud cover (manual, %)', '云量（手工，%）': 'Cloud cover (manual, %)', '云层': 'Cloud layer', '无云': 'Clear', '低云': 'Low cloud', '中云': 'Middle cloud', '高云': 'High cloud', '多层混合': 'Mixed layers', '不清楚': 'Unknown',
+    '能见度（km）': 'Visibility (km)', '计算本地天历': 'Calculate local almanac', '天气与云况不会由日期推导': 'Weather and cloud conditions are not inferred from the date',
+    '结果时刻按设备本地时区显示；上方固定时区只用于确定计算瞬间。': 'Result times use the device time zone; a fixed offset above only selects the calculation instant.',
     '认星图总览': 'All recognition diagrams', '认星图分页': 'Recognition-diagram pagination', '中文、拉丁名或缩写': 'Chinese, Latin name or abbreviation', '展开更多星座': 'Show more constellations',
     '开普勒轨道': 'Kepler orbits', '星等测距': 'Magnitude and distance', '望远镜能力': 'Telescope power', '用轨道称量天体': 'Weigh celestial bodies with orbits',
     '把亮度差翻译成距离': 'Translate brightness differences into distance', '口径决定集光，也影响细节': 'Aperture shapes light grasp and detail', '重置参数': 'Reset parameters',
@@ -169,9 +174,23 @@ window.LIZZ = (() => {
     '星愿在本机按日期自动轮换，不采集任何个人信息。': 'Wishes rotate by date on this device; no personal information is collected.',
     '全部助记卡': 'All memory cards', '覆盖认星、季节、物理概念与摄影安全；点击任意卡片进入翻卡。': 'Observing, seasons, physics and photography safety; select any card to open it.',
     '十二次浪漫而准确的宇宙阅读': 'Twelve romantic and accurate readings of the cosmos',
+    '从天文学走向更广阔的世界': 'From astronomy into a wider world',
+    '筛选跨学科专题': 'Filter interdisciplinary topics', '历法、生态、艺术、生存…': 'Calendars, ecology, art, survival…',
+    '每篇专题都区分事实、应用与限制；来源用于继续阅读，不代表实时数据。': 'Each topic separates facts, applications and limitations. Sources support further reading, not live data.',
+    '跨学科专题': 'Interdisciplinary topics', '含要点与来源': 'takeaways and sources', '阅读全文': 'Read topic',
+    '核心要点': 'Key takeaways', '适用边界与未覆盖内容': 'Scope and limitations', '资料来源': 'Sources for further reading',
+    '跨学科专题 · LIZZSTAR': 'INTERDISCIPLINARY FIELD NOTES · LIZZSTAR',
+    '来源用于继续阅读，不代表实时数据；本文不替代原始研究、专业测量或现场安全判断。': 'Sources support further reading, not live data. This topic does not replace original research, professional measurement or on-site safety judgement.',
     '把转瞬即逝的天象，认真留下来': 'Preserve fleeting celestial events with care',
     '从手机拍月亮到赤道仪深空摄影：选点、器材、参数、对焦、叠加与后期，一步一步讲清楚，也说明每种方法带来的不同画面。': 'From phone-based lunar photography to tracked deep-sky imaging: locations, equipment, settings, focus, stacking and processing, with the visual trade-offs of every method.',
     '太阳安全警示': 'Solar safety warning', '绝不能透过未滤光的光学设备看太阳。': 'Never look through an unfiltered optical device at the Sun.',
+    '先判断能不能拍，再计算怎么拍': 'Decide whether to shoot, then calculate how',
+    '云量、月光与光害由你手工填写；计算器不会把它们伪装成天气预报。': 'Cloud cover, moonlight and skyglow are entered manually; the calculator never presents them as a weather forecast.',
+    '拍摄目标': 'Imaging target', '单张星空 / 银河': 'Single sky / Milky Way', '银河全景 / 拼接': 'Milky Way panorama', '日转夜': 'Day-to-night', '极光 / 光象': 'Aurora / light phenomenon',
+    '全画幅 36×24 mm': 'Full frame · 36×24 mm', 'APS-C 23.5×15.6 mm': 'APS-C · 23.5×15.6 mm', 'M4/3 17.3×13 mm': 'M4/3 · 17.3×13 mm', '1 英寸 13.2×8.8 mm': '1-inch · 13.2×8.8 mm',
+    'Bortle 光害等级': 'Bortle skyglow class', '跟踪状态': 'Tracking state', '固定 / 无跟踪': 'Fixed / untracked', '赤道仪 / 星野跟踪': 'Equatorial / star tracking', '月光比例（%）': 'Moon illumination (%)',
+    '计划日期与时间（可选）': 'Plan date and time (optional)', '地点备注（可选）': 'Site note (optional)', '例如：郊外山顶，仅本机保存': 'e.g. a hill outside town · stored locally',
+    '生成决策与起始参数': 'Generate decision and starting settings', '结果仅为试拍起点': 'Results are test-frame starting points only', '已保存的摄影计划': 'Saved photo plans',
     '星野曝光估算': 'Untracked exposure estimator', '用简化 NPF 法则估算未跟踪星野不明显拖线的起始快门。实际仍需试拍放大检查。': 'Estimate a starting shutter speed for untracked star fields with simplified NPF. Always inspect test frames at high magnification.',
     '镜头焦距（mm）': 'Lens focal length (mm)', '像元（μm）': 'Pixel pitch (μm)', '计算起始快门': 'Calculate starting shutter', '出发前检查': 'Pre-departure checklist', '打印当前教程与清单': 'Print this guide and checklist',
     '你的学习进度': 'Your learning progress', '收藏、课程、测验、观测、故事与摄影清单都仅保存在当前浏览器。导出 JSON 可备份或迁移到另一台设备。': 'Favourites, lessons, quizzes, observations, stories and photography checklists stay in this browser. Export JSON to back up or move to another device.',
@@ -194,7 +213,7 @@ window.LIZZ = (() => {
     '质量决定恒星的人生路线': 'Mass shapes a star’s life', '初始质量是恒星演化的关键因素之一。这里展示孤立、近似太阳金属丰度恒星的典型路径，不覆盖所有特殊情况。': 'Initial mass is a key factor. This model shows typical isolated stars of near-solar metallicity, not every special case.', '主序': 'Main sequence', '初始质量': 'Initial mass', '主序寿命粗估': 'Main-sequence lifetime estimate',
     '用地球轨道测量星光距离': 'Measure starlight with Earth’s orbit', '地球绕太阳运动时，近处恒星相对遥远背景会产生微小视差。视差越大，天体越近。': 'Earth’s orbit makes nearby stars shift against distant backgrounds. Larger parallax means a nearer object.', '周年视差': 'Annual parallax', '距离': 'Distance', '折合': 'Equivalent', '光抵达前已旅行': 'Light travel time',
     '两颗星如何围绕共同质心运动': 'How two stars orbit a common barycentre', '双星不是一颗星简单绕着另一颗静止恒星旋转，而是共同围绕质心运动。质量比改变两星轨道大小。': 'Binary stars both orbit their barycentre, rather than one circling a stationary partner. Mass ratio changes orbital radii.', '轨道周期还与半长轴和总质量有关': 'Period also depends on semi-major axis and total mass', '质量比 m₁ / m₂': 'Mass ratio m₁ / m₂', '轨道偏心率示意': 'Orbital eccentricity · schematic',
-    '用温度和光度理解恒星分类': 'Classify stars by temperature and luminosity', '赫罗图横轴温度向左升高，纵轴光度向上增大。主序星形成斜带，巨星与白矮星位于不同区域。': 'Temperature rises leftward and luminosity upward on an H–R diagram. The main sequence forms a diagonal band; giants and white dwarfs occupy other regions.', '点击图中代表星查看位置含义；光度采用对数刻度，位置为近似示意。': 'Select representative stars to interpret their positions. Luminosity is logarithmic and positions approximate.',
+    '用温度和光度理解恒星分类': 'Classify stars by temperature and luminosity', '赫罗图横轴温度向左升高，纵轴光度向上增大。主序星形成斜带，巨星与白矮星位于不同区域。': 'Temperature rises leftward and luminosity upward on an H–R diagram. The main sequence forms a diagonal band; giants and white dwarfs occupy other regions.', '点击图中代表星查看位置含义；光度采用对数刻度，位置为近似示意。': 'Select representative stars to interpret their positions. Luminosity is logarithmic and positions approximate.', '探针温度': 'Probe temperature', '探针光度对数值': 'Probe log luminosity', '青色菱形是教学探针，空心圆是基准；探针不对应特定恒星。': 'The cyan diamond is the teaching probe and the hollow circle is the baseline; the probe does not represent a specific star.',
     '开普勒第三定律把轨道周期、半长轴与系统总质量联系起来。这里使用太阳系单位下的牛顿形式，假设圆轨道、二体系统。': 'Kepler’s third law links period, semi-major axis and total mass. This Newtonian form uses Solar-System units and assumes a circular two-body orbit.', '轨道半长轴': 'Semi-major axis', '系统总质量': 'Total system mass', '轨道周期': 'Orbital period', '换算天数': 'Period in days', '模型说明': 'Model', '圆轨道 · 二体近似': 'Circular · two-body approximation',
     '绝对星等是把天体假想放在 10 秒差距处的视星等。忽略星际消光时，视星等与绝对星等之差可估算距离。': 'Absolute magnitude is apparent magnitude at 10 parsecs. Neglecting extinction, the difference from apparent magnitude estimates distance.', '本实验不处理星际尘埃消光': 'Interstellar dust extinction is not modelled', '视星等 m': 'Apparent magnitude m', '绝对星等 M': 'Absolute magnitude M', '距离模数': 'Distance modulus', '距离（秒差距）': 'Distance (parsecs)', '距离（光年）': 'Distance (light-years)',
     '以 7 mm 人眼瞳孔作比较，集光能力与口径平方成正比；道斯经验式给出两近距点源的经验分辨估计。': 'Compared with a 7 mm pupil, light grasp scales with aperture squared; Dawes’ rule estimates resolution of close point sources.', '望远镜口径': 'Telescope aperture', '相对人眼集光': 'Light grasp relative to eye', '道斯分辨估计': 'Dawes resolution estimate', '限制': 'Limitation', '大气视宁度': 'Atmospheric seeing',
@@ -202,6 +221,12 @@ window.LIZZ = (() => {
     '搜索术语': 'Search glossary', '前端': 'front', '光圈 f/': 'Aperture f/', '本机保存': 'Saved locally', '晴朗，银河清晰': 'Clear, Milky Way visible', '晴朗，可见主要亮星': 'Clear, major bright stars visible', '薄云，间歇可见': 'Thin cloud, intermittent visibility', '光害较强，仅见亮星': 'Strong skyglow, bright stars only',
     '一个连接星空观察、世界文化与物理学习的开放科普首版。': 'An open learning platform connecting observing, world cultures, physics and photography.', 'IAU · 现代星座': 'IAU · Modern constellations', 'NASA · 恒星科学': 'NASA · Stellar science', 'SIMBAD · 天体数据': 'SIMBAD · Astronomical data', 'ESA Gaia · 天体测量': 'ESA Gaia · Astrometry',
     '搜索：天狼星、猎户座、光谱、二十八宿…': 'Search: Sirius, Orion, spectrum, lunar mansions…', '搜索：赤经、光度、多普勒、视宁度…': 'Search: right ascension, luminosity, Doppler, seeing…',
+    '按目标开始探索': 'Start with your goal', '搜索结果': 'Search results',
+    '本路线课程完成进度': 'Lesson completion for this path', '当前路线学习指标': 'Learning metrics for this path',
+    '让每一次抬头，都留下能力的证据': 'Let every look upward leave evidence of growing ability',
+    '按实际行为自评 0–4 级：0 表示尚未自评，1–4 分别对应识别、引导练习、独立应用与迁移诊断。等级不是认证；可填写“我的星空”中观测或计划的编号，便于日后复核。': 'Self-assess observable behaviour from 0–4: 0 means not assessed; 1–4 cover recognition, guided practice, independent application, and transfer or diagnosis. This is not certification. Add observation or plan IDs from My Observatory for later review.',
+    '键盘：聚焦星图后用方向键选择亮星，按回车打开档案；右侧列表提供等价入口。': 'Keyboard: focus the map, use arrow keys to choose a bright star and Enter to open it; the list beside the map provides an equivalent route.',
+    '键盘：方向键逐个选择星点，Home / End 跳到首尾，回车打开；点击或使用下方档案也可浏览。': 'Keyboard: use arrow keys to choose points, Home / End for the first or last, and Enter to open. Pointer and text-profile routes are also available.',
     '例如：郊外山顶': 'e.g. a hill outside town', '例如：夏季大三角': 'e.g. the Summer Triangle', '记录方位、颜色、辨认过程和新问题…': 'Record direction, colour, recognition steps and new questions…',
     '给故事一个名字': 'Give your story a title', '从一个科学事实或传统文化意象出发…': 'Begin with a scientific fact or a traditional cultural image…',
     '阅读深空档案 ↗': 'Read deep-sky profile ↗', '十亿年；L 约为 M': 'billion years; L is approximately M', '的粗略估算': '(rough estimate)',
@@ -259,7 +284,6 @@ window.LIZZ = (() => {
     return date.toISOString().slice(0, 10);
   }
 
-  migrateStorage();
   return {
     $, $$, escapeHTML, formatNumber, debounce, toast, readStore, writeStore,
     pick, choose, setLanguage, initLanguage, applyLanguage, getLocalDate,

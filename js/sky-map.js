@@ -4,7 +4,11 @@ window.LIZZ_SKY = (() => {
   let DATA;
   let openStar;
   let hits = [];
+  let keyboardHits = [];
   let latestVisible = [];
+  let latestAll = [];
+  let latestInput = null;
+  let keyboardCursor = -1;
   const cities = {
     beijing: [39.9042, 116.4074, '北京', 'Beijing'], shanghai: [31.2304, 121.4737, '上海', 'Shanghai'],
     guangzhou: [23.1291, 113.2644, '广州', 'Guangzhou'], chengdu: [30.5728, 104.0668, '成都', 'Chengdu'],
@@ -46,6 +50,8 @@ window.LIZZ_SKY = (() => {
     const input = settings();
     if (!validate(input)) return;
     const all = LIZZ_ASTRO.visibleStars(DATA.stars, input.latitude, input.longitude, input.date, 0);
+    latestInput = input;
+    latestAll = all;
     latestVisible = all.filter(item => item.altitude >= input.minimumAltitude);
     draw(all, input);
     renderList(input);
@@ -105,6 +111,8 @@ window.LIZZ_SKY = (() => {
       ctx.fillStyle = selected ? '#fff0d7' : '#8c879c'; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
       hits.push({ x: p.x, y: p.y, item });
     });
+    keyboardHits = latestVisible.map(item => hits.find(hit => hit.item === item)).filter(Boolean);
+    if (keyboardCursor >= keyboardHits.length) keyboardCursor = -1;
     ctx.globalAlpha = 1; ctx.font = `${fontSize}px -apple-system, BlinkMacSystemFont, sans-serif`;
     const candidates = [[9, -8, 'left'], [-9, -8, 'right'], [9, 15, 'left'], [-9, 15, 'right'], [0, -21, 'middle'], [0, 23, 'middle']];
     latestVisible.slice(0, w < 440 ? 8 : 12).forEach(item => {
@@ -120,9 +128,27 @@ window.LIZZ_SKY = (() => {
       const tx = chosen.anchor === 'left' ? hit.x + chosen.dx : chosen.anchor === 'right' ? hit.x + chosen.dx : hit.x + chosen.dx;
       const ty = hit.y + chosen.dy;
       ctx.strokeStyle = 'rgba(185,173,232,.45)'; ctx.lineWidth = .7; ctx.beginPath(); ctx.moveTo(hit.x, hit.y); ctx.lineTo(tx, ty - 3); ctx.stroke();
-      ctx.fillStyle = 'rgba(232,225,239,.9)'; ctx.textAlign = chosen.anchor; ctx.fillText(text, tx, ty);
+      ctx.fillStyle = 'rgba(232,225,239,.9)'; ctx.textAlign = chosen.anchor === 'middle' ? 'center' : chosen.anchor; ctx.fillText(text, tx, ty);
     });
+    const selected = keyboardHits[keyboardCursor];
+    if (selected) {
+      ctx.beginPath(); ctx.arc(selected.x, selected.y, 11, 0, Math.PI * 2);
+      ctx.strokeStyle = '#f4d9a6'; ctx.lineWidth = 2; ctx.stroke();
+    }
     ctx.textAlign = 'left';
+    canvas.setAttribute('aria-label', selected
+      ? LIZZ.choose(`已选择 ${LIZZ.pick(selected.item.star, 'name')}，高度 ${selected.item.altitude.toFixed(1)} 度，方位 ${selected.item.azimuth.toFixed(0)} 度。第 ${keyboardCursor + 1} 个，共 ${keyboardHits.length} 个；按回车打开档案。`, `Selected ${LIZZ.pick(selected.item.star, 'name')}, altitude ${selected.item.altitude.toFixed(1)} degrees, azimuth ${selected.item.azimuth.toFixed(0)} degrees. Item ${keyboardCursor + 1} of ${keyboardHits.length}; press Enter to open its profile.`)
+      : LIZZ.choose(`当前有 ${keyboardHits.length} 颗亮星高于设定高度。按方向键逐个选择，按回车打开档案。`, `${keyboardHits.length} catalogue stars exceed the chosen altitude. Use arrow keys to choose and Enter to open a profile.`));
+  }
+
+  function moveKeyboardCursor(delta) {
+    if (!keyboardHits.length) return;
+    keyboardCursor = keyboardCursor < 0 ? (delta > 0 ? 0 : keyboardHits.length - 1)
+      : (keyboardCursor + delta + keyboardHits.length) % keyboardHits.length;
+    if (!latestInput) return;
+    draw(latestAll, latestInput);
+    const hit = keyboardHits[keyboardCursor];
+    $('tonight-keyboard-status').textContent = LIZZ.choose(`已选择 ${LIZZ.pick(hit.item.star, 'name')}`, `Selected ${LIZZ.pick(hit.item.star, 'name')}`);
   }
 
   function renderList(input) {
@@ -171,14 +197,30 @@ window.LIZZ_SKY = (() => {
       const x = event.clientX - rect.left;
       const y = event.clientY - rect.top;
       let match = null; let distance = 24;
-      hits.forEach(hit => { const d = Math.hypot(hit.x - x, hit.y - y); if (d < distance) { distance = d; match = hit; } });
+      keyboardHits.forEach(hit => { const d = Math.hypot(hit.x - x, hit.y - y); if (d < distance) { distance = d; match = hit; } });
       return match;
     }
     canvas.addEventListener('pointermove', event => { canvas.style.cursor = nearest(event) ? 'pointer' : 'crosshair'; });
     canvas.addEventListener('click', event => { const hit = nearest(event); if (hit) openStar(hit.item.star.id); });
+    canvas.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        const hit = keyboardHits[keyboardCursor];
+        if (hit) openStar(hit.item.star.id);
+        return;
+      }
+      if (event.key === 'Home' || event.key === 'End') {
+        event.preventDefault(); keyboardCursor = event.key === 'Home' ? 0 : keyboardHits.length - 1;
+        if (keyboardHits.length) moveKeyboardCursor(0);
+        return;
+      }
+      if (['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].includes(event.key)) {
+        event.preventDefault(); moveKeyboardCursor(['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1 : 1);
+      }
+    });
     addEventListener('resize', LIZZ.debounce(render, 120), { passive: true });
     render();
   }
 
-  return { init: initialize, render };
+  return { init: initialize, render, getInput: settings };
 })();

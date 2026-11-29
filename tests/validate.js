@@ -7,9 +7,9 @@ const context = { window: {}, console };
 vm.createContext(context);
 const dataFiles = [
   'constellations-1', 'constellations-2', 'constellations-3', 'constellations-4',
-  'constellation-diagrams', 'constellation-diagrams-extra',
+  'constellation-diagrams', 'constellation-diagrams-extra', 'constellation-diagrams-remaining',
   'stars-1', 'stars-2', 'stars-3', 'lessons', 'lessons-advanced', 'glossary',
-  'library-1', 'library-2', 'foundation', 'mnemonics',
+  'library-1', 'library-2', 'foundation', 'topics', 'learning-map', 'mnemonics',
   'photography', 'photography-extra', 'photography-pro'
 ];
 const errors = [];
@@ -36,8 +36,9 @@ const noPlaceholders = (items, fields, label) => (items || []).forEach(item => f
 }));
 count(D.constellations, 88, '星座'); count(D.stars, 68, '恒星'); count(D.lessons, 52, '课程'); count(D.glossary, 120, '术语'); count(D.photographyGuides, 13, '摄影指南'); count(D.articles, 12, '文章');
 count(D.quotes, 17, '名言'); count(D.starWishes, 12, '星愿');
-count((D.constellations || []).filter(item => item.stars?.length), 37, '认星示意图');
-['constellations', 'stars', 'lessons', 'glossary', 'photographyGuides', 'articles', 'quotes', 'starWishes', 'cultures'].forEach(key => unique(D[key] || [], key));
+count((D.constellations || []).filter(item => item.stars?.length), 88, '认星示意图');
+count(D.topics, 13, '跨学科专题');
+['constellations', 'stars', 'lessons', 'glossary', 'photographyGuides', 'articles', 'quotes', 'starWishes', 'cultures', 'topics'].forEach(key => unique(D[key] || [], key));
 bilingual(D.constellations, ['name', 'feature', 'finding', 'science', 'story'], '星座');
 bilingual(D.stars, ['name', 'feature', 'culture', 'physics', 'evolution', 'misconception', 'nameOrigin'], '恒星');
 bilingual(D.lessons, ['title', 'summary', 'task'], '课程');
@@ -47,6 +48,12 @@ bilingual(D.photographyGuides, ['title', 'subtitle', 'bestTime', 'location'], '�
 bilingual(D.quotes, ['text', 'note'], '名言');
 bilingual(D.starWishes, ['text', 'source'], '星愿');
 bilingual(D.mnemonics, ['topic', 'title', 'phrase', 'explain'], '助记卡');
+bilingual(D.topics, ['title', 'kicker', 'summary', 'limitations'], '跨学科专题');
+(D.topics || []).forEach(topic => {
+  if (!Array.isArray(topic.sections) || topic.sections.length < 4 || topic.sections.some(section => !section.heading || !section.headingEn || !section.body || !section.bodyEn)) errors.push(`专题/${topic.id} 章节双语不完整`);
+  if (!Array.isArray(topic.takeaways) || !Array.isArray(topic.takeawaysEn) || topic.takeaways.length !== topic.takeawaysEn.length) errors.push(`专题/${topic.id} 要点双语不完整`);
+  if (!(topic.sources || []).length) errors.push(`专题/${topic.id} 缺少来源`);
+});
 noPlaceholders(D.constellations, ['feature', 'science', 'story'], '星座');
 noPlaceholders(D.stars, ['feature', 'physics', 'culture'], '恒星');
 noPlaceholders(D.articles, ['factNote'], '文章');
@@ -90,6 +97,44 @@ const validLabs = new Set(['spectrum', 'evolution', 'distance', 'gravity', 'hr',
   });
   if (!Array.isArray(lesson.quiz) || lesson.quiz.length < 2 || !Array.isArray(lesson.quizEn) || lesson.quizEn.length !== lesson.quiz.length) errors.push(`课程/${lesson.id} 测验不足或英译不全`);
 });
+const learningMap = D.learningMap;
+if (!learningMap || !Array.isArray(learningMap.lessonAbilities) || !Array.isArray(learningMap.labAbilities) || !Array.isArray(learningMap.passportSkills)) errors.push('能力映射结构不完整');
+else {
+  const lessonMaps = learningMap.lessonAbilities;
+  const labMaps = learningMap.labAbilities;
+  const skills = learningMap.passportSkills;
+  count(lessonMaps, D.lessons.length, '课程能力映射');
+  count(labMaps, validLabs.size, '实验能力映射');
+  count(skills, 9, '护照技能');
+  const mappedLessonIds = lessonMaps.map(item => item.lessonId);
+  if (new Set(mappedLessonIds).size !== mappedLessonIds.length) errors.push('课程能力映射存在重复 lessonId');
+  if (lessonMaps.length !== lessonIds.size || mappedLessonIds.some(id => !lessonIds.has(id))) errors.push('课程能力映射未与课程一一对应');
+  const dimensions = ['recognize', 'locate', 'explain', 'transfer'];
+  lessonMaps.forEach(map => {
+    dimensions.forEach(key => {
+      if (!Number.isInteger(map[key]) || map[key] < 0 || map[key] > 4) errors.push(`课程能力/${map.lessonId}/${key} 等级无效`);
+      if (!map.evidence?.[key] || !map.evidence?.[`${key}En`]) errors.push(`课程能力/${map.lessonId}/${key} 缺少双语证据`);
+    });
+  });
+  const skillIds = new Set(skills.map(item => item.id));
+  if (skillIds.size !== skills.length) errors.push('护照技能存在重复 ID');
+  const labIds = labMaps.map(item => item.labId);
+  if (new Set(labIds).size !== labIds.length || labIds.some(id => !validLabs.has(id))) errors.push('实验能力映射 ID 无效或重复');
+  labMaps.forEach(map => {
+    const expected = D.lessons.filter(lesson => (lesson.labIds || []).includes(map.labId)).map(lesson => lesson.id).sort();
+    const actual = [...(map.lessonIds || [])].sort();
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) errors.push(`实验/${map.labId} 与课程 labIds 不是双向一致`);
+    if (!Array.isArray(map.abilityIds) || !map.abilityIds.length || map.abilityIds.some(id => !skillIds.has(id))) errors.push(`实验/${map.labId} 护照技能引用无效`);
+  });
+  skills.forEach(skill => {
+    bilingual([skill], ['name', 'description'], '护照技能');
+    const levels = skill.levels || [];
+    if (levels.length !== 4 || JSON.stringify(levels.map(item => item.level)) !== '[1,2,3,4]') errors.push(`护照/${skill.id} 必须具有 1–4 级`);
+    levels.forEach(level => {
+      if (!level.name || !level.nameEn || !level.description || !level.descriptionEn) errors.push(`护照/${skill.id}/${level.level} 行为描述双语不完整`);
+    });
+  });
+}
 function visitLesson(id, stack = []) {
   if (stack.includes(id)) { errors.push(`课程先修循环：${[...stack, id].join(' → ')}`); return; }
   const lesson = (D.lessons || []).find(item => item.id === id);
@@ -125,7 +170,7 @@ const meta = context.window.LIZZSTAR_DATA?.meta || {};
 if (meta.name !== 'LIZZSTAR') errors.push('数据品牌不是 LIZZSTAR');
 if (meta.subtitle !== '每一颗星，都有来处，也都以不同的形式熠熠生辉') errors.push('指定浪漫副标题被改动');
 if (!(meta.version >= 3)) errors.push('数据版本未更新');
-const publicSources = ['index.html', 'app.js', 'styles.css', 'data.js', 'js/core.js', 'js/astro.js', 'js/sky-map.js', ...dataFiles.map(name => `data/${name}.js`)];
+const publicSources = ['index.html', 'app.js', 'styles.css', 'data.js', 'js/core.js', 'js/astro.js', 'js/schema.js', 'js/store.js', 'js/ephemeris.js', 'js/photo-planner.js', 'js/photo-workflow.js', 'js/almanac.js', 'js/sky-tools.js', 'js/sky-map.js', 'js/recognition-lab.js', 'js/field-tools.js', 'js/observing-kit.js', 'js/labs.js', ...dataFiles.map(name => `data/${name}.js`)];
 publicSources.forEach(file => {
   const source = fs.readFileSync(path.join(root, file), 'utf8');
   if (/trae-api-cn|text_to_image/i.test(source)) errors.push(`${file} 仍含远程生成图`);
@@ -146,5 +191,16 @@ near(A.keplerPeriod(1, 1), 1, 1e-9, '开普勒'); near(A.absoluteMagnitude(5, 10
 near(A.lightGrasp(70), 100, 1e-9, '集光'); near(A.dawesResolution(138), 1, 1e-9, '分辨率');
 const pole = A.equatorialToHorizontal(2.53, 89.26, 90, 0, new Date('2026-01-01T00:00:00Z'));
 near(pole.altitude, 89.26, .2, '北极星高度');
+const TOOLS = require('../js/sky-tools.js');
+near(TOOLS.parallaxDistance(100).parsecs, .01, 1e-9, '角秒视差');
+near(TOOLS.parallaxDistanceMas(100).parsecs, 10, 1e-9, '毫角秒视差');
+near(TOOLS.magnitudeRatio(1, 6).ratio, 100, 1e-9, '星等流量比');
+near(TOOLS.pointerExtension({ x: 0, y: 0 }, { x: 1, y: 0 }, 5, 'polaris').point.x, 6, 1e-9, '指极尺延长');
+if (TOOLS.navigationDecision({ hemisphere: 'north', hasBigDipper: true }).direction !== 'north') errors.push('导航决策/北失败');
+if (TOOLS.navigationDecision({ hemisphere: 'south', hasSouthernCross: true }).direction !== 'south') errors.push('导航决策/南失败');
+const PHOTO = require('../js/photo-planner.js');
+near(PHOTO.fieldOfView(36, 24, 50).horizontal, 39.6, .05, '摄影视场');
+const photoPlan = PHOTO.recommend({ sensor: 'aps-c', focal: 50, aperture: 2.8, target: 'milky-way', bortle: 4, moon: 0 });
+if (!photoPlan.starting || !photoPlan.why?.length || !photoPlan.failureConditions?.length) errors.push('摄影决策缺少起点、原因或失效条件');
 if (errors.length) { console.error(`\n验收失败，共 ${errors.length} 项：\n${[...new Set(errors)].map((error, index) => `${index + 1}. ${error}`).join('\n')}`); process.exit(1); }
 console.log(`验收通过：${D.constellations.length}星座 / ${D.stars.length}恒星 / ${D.lessons.length}课程 / ${D.glossary.length}术语 / ${D.photographyGuides.length}摄影指南 / ${D.articles.length}文章 / ${D.quotes.length}名言。`);

@@ -5,8 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="LIZZSTAR：从天文入门到专业学习，探索88星座、亮星档案、实时星图、物理实验、双语术语与详细天文摄影教程。">
   <meta name="theme-color" content="#070b17">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230d0a18'/%3E%3Cpath d='M32 8l5.6 18.4L56 32l-18.4 5.6L32 56l-5.6-18.4L8 32l18.4-5.6z' fill='%23f4d9a6'/%3E%3C/svg%3E">
+  <meta name="color-scheme" content="dark">
+  <meta name="robots" content="index,follow">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:site_name" content="LIZZSTAR">
+  <meta property="og:title" content="LIZZSTAR｜让每一颗星，都有来处">
+  <meta property="og:description" content="双语天文学习、88星座认星、本地星历、物理实验、观测手账与天文摄影决策工具。">
+  <meta name="twitter:card" content="summary">
+  <link rel="canonical" href="https://hcc9886.github.io/LIZZSTAR/">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
   <title>LIZZSTAR｜让每一颗星，都有来处</title>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"LIZZSTAR","url":"https://hcc9886.github.io/LIZZSTAR/","description":" bilingual astronomy learning, star recognition, local ephemerides, physics labs and astrophotography planning","inLanguage":["zh-CN","en"]}</script>
   <link rel="stylesheet" href="styles.css">
   <script src="data/constellations-1.js" defer></script>
   <script src="data/constellations-2.js" defer></script>
@@ -14,6 +26,7 @@
   <script src="data/constellations-4.js" defer></script>
   <script src="data/constellation-diagrams.js" defer></script>
   <script src="data/constellation-diagrams-extra.js" defer></script>
+  <script src="data/constellation-diagrams-remaining.js" defer></script>
   <script src="data/stars-1.js" defer></script>
   <script src="data/stars-2.js" defer></script>
   <script src="data/stars-3.js" defer></script>
@@ -23,14 +36,29 @@
   <script src="data/library-1.js" defer></script>
   <script src="data/library-2.js" defer></script>
   <script src="data/foundation.js" defer></script>
+  <script src="data/topics.js" defer></script>
+  <script src="data/learning-map.js" defer></script>
   <script src="data/mnemonics.js" defer></script>
   <script src="data/photography.js" defer></script>
   <script src="data/photography-extra.js" defer></script>
   <script src="data/photography-pro.js" defer></script>
   <script src="data.js" defer></script>
+  <script src="js/schema.js" defer></script>
+  <script src="js/store.js" defer></script>
   <script src="js/core.js" defer></script>
   <script src="js/astro.js" defer></script>
+  <script src="vendor/astronomy-engine.js" defer></script>
+  <script src="js/ephemeris.js" defer></script>
+  <script src="js/photo-planner.js" defer></script>
+  <script src="js/photo-workflow.js" defer></script>
+  <script src="js/sky-tools.js" defer></script>
   <script src="js/sky-map.js" defer></script>
+  <script src="js/almanac.js" defer></script>
+  <script src="js/recognition-lab.js" defer></script>
+  <script src="js/field-tools.js" defer></script>
+  <script src="js/observing-kit.js" defer></script>
+  <script src="js/labs.js" defer></script>
+  <script src="js/a11y.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -45,7 +73,7 @@
       </svg>
       <span><strong>LIZZSTAR</strong><small>A UNIVERSE WITHIN REACH</small></span>
     </a>
-    <button class="icon-button menu-toggle" id="menu-toggle" aria-label="打开导航" aria-expanded="false">
+    <button class="icon-button menu-toggle" id="menu-toggle" aria-label="打开导航" aria-expanded="false" aria-controls="main-nav">
       <span></span><span></span><span></span>
     </button>
     <nav class="main-nav" id="main-nav" aria-label="主导航">
@@ -66,7 +94,7 @@
     </button>
   </header>
 
-  <main id="main-content">
+  <main id="main-content" tabindex="-1">
     <section class="hero" id="home" aria-labelledby="hero-title">
       <svg class="hero-bg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" role="img" aria-label="银河与山峦构成的程序化浪漫星空插画">
         <defs>
@@ -97,13 +125,19 @@
             <a class="button button-ghost" href="#tonight" data-i18n="hero.tonight">看看今晚的星空</a>
             <a class="button button-ghost" href="#photography" data-i18n="hero.photo">学习天文摄影</a>
           </div>
+          <nav class="goal-nav" aria-label="按目标开始探索">
+            <a href="#atlas"><span>01</span><strong data-i18n="goal.identify">我想认星</strong><small data-i18n="goal.identifyNote">从亮星与几何形状开始</small></a>
+            <a href="#learning"><span>02</span><strong data-i18n="goal.learn">我想学知识</strong><small data-i18n="goal.learnNote">沿能力阶梯系统学习</small></a>
+            <a href="#tonight"><span>03</span><strong data-i18n="goal.events">我想看天象</strong><small data-i18n="goal.eventsNote">查时间、方向与可见条件</small></a>
+            <a href="#photography"><span>04</span><strong data-i18n="goal.photo">我想拍星空</strong><small data-i18n="goal.photoNote">按条件选择器材与参数</small></a>
+          </nav>
           <form class="global-search" id="search-form" role="search">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg>
             <label class="sr-only" for="global-search">搜索恒星、星座、文化或物理概念</label>
             <input id="global-search" type="search" placeholder="搜索：天狼星、猎户座、光谱、二十八宿…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false">
             <button type="submit">搜索</button>
           </form>
-          <div class="search-results" id="search-results" hidden></div>
+          <div class="search-results" id="search-results" role="listbox" aria-label="搜索结果" hidden></div>
           <ul class="hero-facts" aria-label="网站内容概览">
             <li><strong id="fact-constellations">88</strong><span>现代星座完整目录</span></li>
             <li><strong id="fact-lessons">40</strong><span>分层系统课程</span></li>
@@ -133,10 +167,26 @@
         </form>
         <p class="sky-status" id="sky-status" role="status"></p>
         <div class="tonight-layout">
-          <div class="tonight-map-card"><div class="card-topline"><span id="sky-map-caption">精选亮星近似星图</span><span class="live-indicator">本地计算</span></div><canvas id="tonight-map" width="900" height="900" aria-label="根据时间地点计算的可见亮星星图">浏览器不支持画布，请使用右侧可见目标列表。</canvas><div class="map-legend"><span>外圈：地平线</span><span>中心：天顶</span><span>北在上、东在左，符合仰视天空方向</span></div></div>
+          <div class="tonight-map-card"><div class="card-topline"><span id="sky-map-caption">精选亮星近似星图</span><span class="live-indicator">本地计算</span></div><canvas id="tonight-map" width="900" height="900" tabindex="0" role="group" aria-describedby="tonight-map-help" aria-label="根据时间地点计算的可见亮星星图">浏览器不支持画布，请使用右侧可见目标列表。</canvas><p class="map-keyboard-help" id="tonight-map-help">键盘：聚焦星图后用方向键选择亮星，按回车打开档案；右侧列表提供等价入口。</p><p class="sr-only" id="tonight-keyboard-status" role="status" aria-live="polite"></p><div class="map-legend"><span>外圈：地平线</span><span>中心：天顶</span><span>北在上、东在左，符合仰视天空方向</span></div></div>
           <aside class="visible-targets"><div class="personal-card-heading"><h3>当前可见目标</h3><span id="sky-visible-count">0 颗</span></div><p>按视星等排序。点击目标阅读完整档案，高度低于设定值的恒星不会显示。</p><div id="visible-star-list"></div></aside>
         </div>
         <aside class="scope-note"><strong>计算边界</strong> 星图使用精选亮星 J2000 坐标、岁差与恒星时近似转换，不是完整天球星表或精密星历。未完整处理章动、光行差、地形遮挡、个人视力与大气消光；不可用于望远镜自动指向或导航。</aside>
+        <section class="almanac-section" aria-labelledby="almanac-title">
+          <div class="subsection-heading">
+            <div><p class="mini-label">LOCAL ALMANAC · NO NETWORK</p><h3 id="almanac-title">从日落到黎明，把条件算清楚</h3></div>
+            <p class="section-note">沿用上方时间与经纬度；点击后再计算，不在页面加载时运行重型星历。</p>
+          </div>
+          <form class="workflow-controls" id="almanac-form">
+            <label>事件搜索范围<select id="almanac-days"><option value="30">未来 30 天</option><option value="90" selected>未来 90 天</option><option value="180">未来 180 天</option><option value="365">未来 365 天</option></select></label>
+            <label>云量（手工输入，%）<input id="almanac-cloud-cover" type="number" min="0" max="100" step="1" value="20" required></label>
+            <label>云层<select id="almanac-cloud-layer"><option value="none">无云</option><option value="low">低云</option><option value="middle">中云</option><option value="high">高云</option><option value="mixed">多层混合</option><option value="unknown" selected>不清楚</option></select></label>
+            <label>能见度（km）<input id="almanac-visibility" type="number" min="0.1" max="1000" step="0.1" value="20" required></label>
+            <div class="workflow-actions"><button class="button button-primary" type="submit">计算本地天历</button><span>天气与云况不会由日期推导</span></div>
+          </form>
+          <p class="section-note almanac-time-note">结果时刻按设备本地时区显示；上方固定时区只用于确定计算瞬间。</p>
+          <p class="workflow-status" id="almanac-status" role="status" aria-live="polite"></p>
+          <div id="almanac-results" aria-busy="false"></div>
+        </section>
       </div>
     </section>
 
@@ -155,7 +205,7 @@
           <div class="sky-map-card">
             <div class="card-topline"><span>北半球认星图集</span><span class="live-indicator">交互星图</span></div>
             <div class="canvas-wrap">
-              <canvas id="sky-map" width="1000" height="650" aria-label="可点击的星座与恒星示意图">你的浏览器不支持画布，请使用下方恒星档案。</canvas>
+              <canvas id="sky-map" width="1000" height="650" tabindex="0" role="group" aria-describedby="atlas-map-help" aria-label="可点击的星座与恒星示意图">你的浏览器不支持画布，请使用下方恒星档案。</canvas><p class="map-keyboard-help" id="atlas-map-help">键盘：方向键逐个选择星点，Home / End 跳到首尾，回车打开；点击或使用下方档案也可浏览。</p><p class="sr-only" id="map-keyboard-status" role="status" aria-live="polite"></p>
             </div>
             <div class="map-legend"><span><i class="legend-star bright"></i> 亮星</span><span><i class="legend-star"></i> 其他组成星</span><span><i class="legend-line"></i> 认星辅助线</span><span class="map-hint">点击星点或名称查看档案</span></div>
           </div>
@@ -208,7 +258,7 @@
           <p>选择季节和时间，获得方位、锚点亮星与形态提示。认星不靠背整张星图，而是从最醒目的几何关系开始。</p>
         </header>
         <div class="season-controls">
-          <div class="season-tabs" id="season-tabs" aria-label="选择季节">
+          <div class="season-tabs" id="season-tabs" role="tablist" aria-label="选择季节">
             <button class="active" data-season="spring" type="button"><span>春</span> 大曲线与狮子座</button>
             <button data-season="summer" type="button"><span>夏</span> 大三角与天蝎座</button>
             <button data-season="autumn" type="button"><span>秋</span> 飞马四边形</button>
@@ -235,6 +285,54 @@
           <div class="subsection-heading"><div><p class="mini-label">QUICK FIELD GUIDE</p><h3>四季方位速查</h3></div></div>
           <div class="table-scroll"><table><thead><tr><th>季节</th><th>优先观察方向</th><th>核心路标</th><th>辨认特征</th></tr></thead><tbody id="season-table"></tbody></table></div>
         </div>
+        <section class="recognition-lab" aria-labelledby="recognition-lab-title">
+          <div class="subsection-heading">
+            <div><p class="mini-label">SEASON → POSITION → OBSTRUCTION → RECALL</p><h3 id="recognition-lab-title">把星形变成可复核的认星步骤</h3></div>
+            <p class="section-note">季节、时间和坐标只用于本地教学估算；图形是形态示意，遮挡是均匀扇区近似，不构成实时可见性或导航保证。</p>
+          </div>
+          <div class="recognition-controls">
+            <label class="select-label">季节<select id="recognition-season"><option value="spring">春</option><option value="summer">夏</option><option value="autumn">秋</option><option value="winter">冬</option></select></label>
+            <label class="select-label">半球<select id="recognition-hemisphere"><option value="north">北半球</option><option value="south">南半球</option></select></label>
+            <label class="recognition-hour-control">当地观察时刻<output id="recognition-hour-value" for="recognition-hour">22:00</output><input id="recognition-hour" type="range" min="18" max="30" step="0.25" value="22" aria-describedby="recognition-hour-help"><small id="recognition-hour-help">18:00 至次日 06:00；日期沿用上方星空表单。</small></label>
+          </div>
+          <p id="recognition-status" class="workflow-status" role="status" aria-live="polite"></p>
+          <div id="recognition-targets"></div>
+          <div class="recognition-practice-grid">
+            <section class="almanac-card" aria-labelledby="recognition-obstruction-title">
+              <h4 id="recognition-obstruction-title">遮挡掩膜测试</h4>
+              <p>选择当前季节的锚点，输入障碍物的近似高度、中心方位与扇区宽度。模型不测量地形，也不判断天气。</p>
+              <div class="recognition-obstruction-controls">
+                <label>目标<select id="recognition-obstruction-target"></select></label>
+                <label>障碍高度（°）<input id="recognition-obstruction-height" type="number" min="0" max="90" step="0.1" value="20" inputmode="decimal"></label>
+                <label>中心方位（°）<input id="recognition-obstruction-bearing" type="number" min="-180" max="180" step="0.1" value="0" inputmode="decimal"></label>
+                <label>扇区宽度（°）<input id="recognition-obstruction-width" type="number" min="0" max="360" step="0.1" value="90" inputmode="decimal"></label>
+              </div>
+              <p class="fine-print">方位 0° 为北、90° 为东。宽度 0° 表示中心两侧各 0.5° 的窄扇区；目标不在地平线以上时不评估遮挡。</p>
+              <div id="recognition-obstruction-result" aria-live="polite"></div>
+            </section>
+            <section class="almanac-card" aria-labelledby="recognition-guess-title">
+              <h4 id="recognition-guess-title">无标签连线猜测</h4>
+              <p>先凭形态选择星点，再检查精确率与召回率。字母只标识星点，不提前泄露恒星名称。</p>
+              <div id="recognition-guess-diagram" class="recognition-guess-diagram"></div>
+              <div id="recognition-guess-choices"></div>
+              <div class="recognition-guess-buttons"><button class="button button-ghost" id="recognition-guess-check" type="button">检查猜测</button><button class="button button-ghost" id="recognition-guess-reset" type="button">清空重画</button></div>
+              <div id="recognition-guess-result" class="recognition-guess-result" aria-live="polite"></div>
+            </section>
+          </div>
+          <section class="almanac-card recognition-navigation" aria-labelledby="recognition-navigation-title">
+            <h4 id="recognition-navigation-title">无器材南北定向方法复核</h4>
+            <p>只选择你实际能辨认的星群。结果用于比较方法和失效条件，不替代地图、GNSS 或经磁偏角校正的指南针。</p>
+            <div class="recognition-navigation-controls">
+              <label>半球<select id="recognition-nav-hemisphere"><option value="north">北半球</option><option value="south">南半球</option></select></label>
+              <label><input id="recognition-nav-bigdipper" type="checkbox" checked> 能看到北斗斗口两星</label>
+              <label><input id="recognition-nav-cassiopeia" type="checkbox"> 能看到仙后座 W / M 形</label>
+              <label><input id="recognition-nav-southerncross" type="checkbox"> 能看到南十字</label>
+              <label><input id="recognition-nav-centauri" type="checkbox"> 能看到半人马座 α、β</label>
+            </div>
+            <button class="button button-primary" id="recognition-review-button" type="button">复核当前方法</button>
+            <div id="recognition-review-result" class="recognition-review-result" aria-live="polite"></div>
+          </section>
+        </section>
         <aside class="scope-note"><strong>适用范围</strong> 本板块适用于北半球中纬度约 25°–45°N 的一般认星，时间按当地标准时理解。实际位置会随日期、纬度、经度和夏令时变化；山地与建筑也会遮住低空目标。</aside>
       </div>
     </section>
@@ -249,13 +347,13 @@
           <section class="mnemonic-deck-card" aria-labelledby="mnemonic-deck-title">
             <div class="personal-card-heading"><h3 id="mnemonic-deck-title">星语翻卡</h3><span id="mnemonic-progress">1 / 1</span></div>
             <button class="mnemonic-card" id="mnemonic-card" type="button" aria-label="点击翻面查看解释" aria-pressed="false">
-              <span class="mnemonic-face mnemonic-front">
+              <span class="mnemonic-face mnemonic-front" aria-hidden="false">
                 <small id="mnemonic-topic">助记卡</small>
                 <strong id="mnemonic-title">正在载入</strong>
                 <em id="mnemonic-phrase">—</em>
                 <span class="mnemonic-hint">点击翻面 · 看解释</span>
               </span>
-              <span class="mnemonic-face mnemonic-back">
+              <span class="mnemonic-face mnemonic-back" aria-hidden="true">
                 <small>为什么这样记</small>
                 <span id="mnemonic-explain">—</span>
                 <span class="mnemonic-hint">再点一次翻回</span>
@@ -371,7 +469,7 @@
 
         <div class="lab-panel" id="lab-hr" role="tabpanel" hidden>
           <div class="lab-copy"><p class="mini-label">LAB 05 · H–R DIAGRAM</p><h3>用温度和光度理解恒星分类</h3><p>赫罗图横轴温度向左升高，纵轴光度向上增大。主序星形成斜带，巨星与白矮星位于不同区域。</p><p class="fine-print">点击图中代表星查看位置含义；光度采用对数刻度，位置为近似示意。</p></div>
-          <div class="lab-workbench hr-workbench"><svg id="hr-diagram" viewBox="0 0 900 560" role="img" aria-label="可点击的赫罗图，横轴为表面温度，纵轴为光度，标注代表恒星"></svg><div id="hr-detail" class="hr-detail"></div></div>
+          <div class="lab-workbench hr-workbench"><div class="control-row"><label for="hr-temperature">探针温度</label><input id="hr-temperature" type="range" min="2500" max="40000" step="100" value="5800"><output id="hr-temperature-value">5800 K</output></div><div class="control-row"><label for="hr-luminosity">探针光度对数值</label><input id="hr-luminosity" type="range" min="-3" max="6" step="0.1" value="0"><output id="hr-luminosity-value">1 L☉</output></div><p class="hr-probe-note">青色菱形是教学探针，空心圆是基准；探针不对应特定恒星。</p><svg id="hr-diagram" viewBox="0 0 900 560" role="img" aria-label="可点击的赫罗图，横轴为表面温度，纵轴为光度，标注代表恒星"></svg><div id="hr-detail" class="hr-detail"></div></div>
         </div>
         <div class="lab-panel" id="lab-kepler" role="tabpanel" hidden>
           <div class="lab-copy"><p class="mini-label">LAB 06 · ORBITAL MOTION</p><h3>用轨道称量天体</h3><p>开普勒第三定律把轨道周期、半长轴与系统总质量联系起来。这里使用太阳系单位下的牛顿形式，假设圆轨道、二体系统。</p><div class="formula">P² = a³ / (M₁ + M₂) <span>P：年；a：天文单位；M：太阳质量</span></div></div>
@@ -385,6 +483,7 @@
           <div class="lab-copy"><p class="mini-label">LAB 08 · TELESCOPE</p><h3>口径决定集光，也影响细节</h3><p>以 7 mm 人眼瞳孔作比较，集光能力与口径平方成正比；道斯经验式给出两近距点源的经验分辨估计。</p><div class="formula">集光比 = (D / 7)²　θ ≈ 138 / D <span>D：mm；θ：角秒；实际还受视宁度与光学质量影响</span></div></div>
           <div class="lab-workbench"><div class="control-row"><label for="telescope-aperture">望远镜口径</label><input id="telescope-aperture" type="range" min="50" max="400" step="10" value="100"><output id="telescope-aperture-value">100 mm</output></div><div class="telescope-visual" id="telescope-visual"><i></i><i></i></div><div class="lab-metrics"><div><span>相对人眼集光</span><strong id="light-grasp-value"></strong></div><div><span>道斯分辨估计</span><strong id="resolution-value"></strong></div><div><span>限制</span><strong>大气视宁度</strong></div></div><button class="text-button lab-reset" data-reset-lab="telescope" type="button">重置参数</button></div>
         </div>
+        <div id="field-tools"></div>
       </div>
     </section>
 
@@ -397,11 +496,18 @@
         <div class="learning-layout">
           <div class="learning-path-card">
             <div class="learning-path-top"><div class="path-tabs" id="path-tabs"></div><span id="learning-progress-text">0 / 8</span></div>
-            <div class="progress-track"><i id="learning-progress-bar"></i></div>
+            <div class="progress-track" id="learning-progress" role="progressbar" aria-label="本路线课程完成进度" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0"><i id="learning-progress-bar"></i></div>
             <div class="level-intro" id="level-intro"></div>
             <div class="lesson-list" id="lesson-list"></div>
           </div>
-          <aside class="quiz-card academy-guide" id="academy-guide"><p class="mini-label">YOUR LEARNING COMPASS</p><h3>不是收藏课程，而是真正读懂一课</h3><ol><li>先看学习目标与先修关系</li><li>从直觉层进入，再读标准与大学拓展</li><li>完成例题、观测任务与课程测验</li><li>把不懂的术语打开，最后再标记完成</li></ol><p>所有进度和成绩只保存在本机，可随时在“我的星空”导出备份。</p><button class="button button-primary" id="continue-lesson" type="button">继续下一课</button></aside>
+          <aside class="quiz-card academy-guide" id="academy-guide">
+            <p class="mini-label">YOUR LEARNING COMPASS</p><h3>不是收藏课程，而是真正读懂一课</h3>
+            <ol><li>先看学习目标与先修关系</li><li>从直觉层进入，再读标准与大学拓展</li><li>完成例题、观测任务与课程测验</li><li>把不懂的术语打开，最后再标记完成</li></ol>
+            <div class="learning-metrics" id="learning-metrics" aria-label="当前路线学习指标"></div>
+            <section class="learning-recommendation" id="learning-recommendation" aria-live="polite"></section>
+            <p>所有进度和成绩只保存在本机，可随时在“我的星空”导出备份。</p>
+            <button class="button button-primary" id="continue-lesson" type="button">继续下一课</button>
+          </aside>
         </div>
         <article class="lesson-detail" id="lesson-detail" hidden></article>
         <div class="classroom-card">
@@ -409,6 +515,12 @@
           <ol><li><span>5 分钟</span> 从一张星图找出最亮的三颗星</li><li><span>10 分钟</span> 分享两个文化对同一星区的不同理解</li><li><span>15 分钟</span> 完成光谱或视差实验</li><li><span>10 分钟</span> 小组解释“为什么季节会改变星空”</li><li><span>5 分钟</span> 完成测验并写下下一次观测问题</li></ol>
           <button class="button button-ghost" id="print-lesson" type="button">打印课堂提纲</button>
         </div>
+
+        <section class="passport-section" aria-labelledby="passport-title">
+          <div class="subsection-heading passport-heading"><div><p class="mini-label">OBSERVING ABILITY PASSPORT</p><h3 id="passport-title">让每一次抬头，都留下能力的证据</h3></div><p class="section-note" id="passport-summary" role="status"></p></div>
+          <p class="passport-intro">按实际行为自评 0–4 级：0 表示尚未自评，1–4 分别对应识别、引导练习、独立应用与迁移诊断。等级不是认证；可填写“我的星空”中观测或计划的编号，便于日后复核。</p>
+          <div class="passport-grid" id="passport-grid"></div>
+        </section>
 
         <div class="topic-index-block">
           <div class="subsection-heading"><div><p class="mini-label">24 WAYS TO EXPLORE</p><h3>二十四种探索入口</h3></div><p class="section-note">选择主题会跳转到网站内相应板块或工具。</p></div>
@@ -434,6 +546,11 @@
         <div class="quote-grid" id="quote-grid"></div>
         <div class="subsection-heading"><div><p class="mini-label">TWELVE NIGHTS OF READING</p><h3>十二次浪漫而准确的宇宙阅读</h3></div></div>
         <div class="article-grid" id="article-grid"></div>
+        <section class="topic-reader" aria-labelledby="topic-reader-title">
+          <div class="subsection-heading"><div><p class="mini-label">THIRTEEN INTERDISCIPLINARY TOPICS</p><h3 id="topic-reader-title">从天文学走向更广阔的世界</h3></div><label class="inline-search"><span class="sr-only">筛选跨学科专题</span><input id="topic-filter" type="search" placeholder="历法、生态、艺术、生存…"></label></div>
+          <div class="topic-reader-toolbar"><p class="section-note topic-reader-note">每篇专题都区分事实、应用与限制；来源用于继续阅读，不代表实时数据。</p><span id="topic-filter-status" class="result-count" role="status" aria-live="polite"></span></div>
+          <div class="topic-reader-grid" id="topic-reader-grid"></div>
+        </section>
       </div>
     </section>
 
@@ -441,6 +558,29 @@
       <div class="page-shell">
         <header class="section-heading split-heading"><div><p class="eyebrow"><span></span> 08 · ASTROPHOTOGRAPHY ACADEMY</p><h2 id="photography-title">把转瞬即逝的天象，认真留下来</h2></div><p>从手机拍月亮到赤道仪深空摄影：选点、器材、参数、对焦、叠加与后期，一步一步讲清楚，也说明每种方法带来的不同画面。</p></header>
         <aside class="solar-warning"><strong>太阳安全警示</strong><p>拍摄或观察太阳前，必须把经过认证且完好无损的太阳滤光膜安装在望远镜或镜头<b>前端</b>。ND 滤镜、墨镜、烟熏玻璃和曝光过度胶片都不能替代。绝不能透过未滤光的光学设备看太阳。</p></aside>
+        <section class="photo-workflow" aria-labelledby="photo-workflow-title">
+          <div class="subsection-heading">
+            <div><p class="mini-label">CONDITIONS → DECISION → CALCULATION</p><h3 id="photo-workflow-title">先判断能不能拍，再计算怎么拍</h3></div>
+            <p class="section-note">云量、月光与光害由你手工填写；计算器不会把它们伪装成天气预报。</p>
+          </div>
+          <form class="workflow-controls" id="photo-workflow-form">
+            <label>拍摄目标<select id="photo-target"><option value="single-sky">单张星空 / 银河</option><option value="star-trails">星轨</option><option value="milky-way-panorama">银河全景 / 拼接</option><option value="deep-sky">深空</option><option value="moon">月面</option><option value="day-to-night">日转夜</option><option value="aurora">极光 / 光象</option></select></label>
+            <label>传感器<select id="photo-sensor"><option value="full-frame">全画幅 36×24 mm</option><option value="aps-c">APS-C 23.5×15.6 mm</option><option value="m43">M4/3 17.3×13 mm</option><option value="1-inch">1 英寸 13.2×8.8 mm</option></select></label>
+            <label>焦距（mm）<input id="photo-workflow-focal" type="number" min="1" max="2000" step="0.1" value="24" required></label>
+            <label>光圈 f/<input id="photo-workflow-aperture" type="number" min="1.2" max="64" step="0.1" value="2.8" required></label>
+            <label>Bortle 光害等级<select id="photo-bortle"><option value="1">1 · 极暗</option><option value="2">2 · 很暗</option><option value="3">3 · 暗</option><option value="4" selected>4 · 郊区过渡</option><option value="5">5 · 郊区</option><option value="6">6 · 明亮郊区</option><option value="7">7 · 郊区 / 城市边缘</option><option value="8">8 · 城市</option><option value="9">9 · 市中心</option></select></label>
+            <label>跟踪状态<select id="photo-tracking"><option value="none">固定 / 无跟踪</option><option value="tracked">赤道仪 / 星野跟踪</option></select></label>
+            <label>月光比例（%）<input id="photo-workflow-moon" type="number" min="0" max="100" step="1" value="20" required></label>
+            <label>云量（手工，%）<input id="photo-workflow-cloud" type="number" min="0" max="100" step="1" value="20" required></label>
+            <label>云层<select id="photo-workflow-layer"><option value="none">无云</option><option value="low">低云</option><option value="middle">中云</option><option value="high">高云</option><option value="mixed">多层混合</option><option value="unknown" selected>不清楚</option></select></label>
+            <label>计划日期与时间（可选）<input id="photo-plan-date" type="datetime-local"></label>
+            <label>地点备注（可选）<input id="photo-plan-site" type="text" maxlength="120" placeholder="例如：郊外山顶，仅本机保存"></label>
+            <div class="workflow-actions"><button class="button button-primary" type="submit">生成决策与起始参数</button><span>结果仅为试拍起点</span></div>
+          </form>
+          <p class="workflow-status" id="photo-workflow-status" role="status" aria-live="polite"></p>
+          <div id="photo-workflow-result" aria-busy="false"></div>
+          <section class="saved-plans" aria-labelledby="photo-plans-title"><div class="personal-card-heading"><h3 id="photo-plans-title">已保存的摄影计划</h3><span>本机保存</span></div><div id="photo-plan-list"></div></section>
+        </section>
         <div class="photo-tabs" id="photo-tabs" role="tablist" aria-label="选择天文摄影主题"></div>
         <div class="photography-layout">
           <article class="photo-guide" id="photo-guide"></article>
@@ -458,17 +598,23 @@
           <div><p class="eyebrow"><span></span> 06 · MY OBSERVATORY</p><h2 id="observatory-title">把一次仰望，写成自己的宇宙</h2></div>
           <p>收藏感兴趣的恒星，记录观测，也可以基于真实星群写自己的故事。内容保存在本机，不会自动上传。</p>
         </header>
-        <div class="data-center"><div><p class="mini-label">YOUR LOCAL UNIVERSE</p><h3 id="personal-progress-summary">你的学习进度</h3><p>收藏、课程、测验、观测、故事与摄影清单都仅保存在当前浏览器。导出 JSON 可备份或迁移到另一台设备。</p></div><div class="data-actions"><button class="button button-primary" id="export-data" type="button">导出我的数据</button><button class="button button-ghost" id="import-data-button" type="button">导入备份</button><input id="import-data" type="file" accept="application/json,.json" hidden><button class="text-button" id="print-progress" type="button">打印学习记录</button></div></div>
+        <div class="data-center"><div><p class="mini-label">YOUR LOCAL UNIVERSE</p><h3 id="personal-progress-summary">你的学习进度</h3><p>收藏、课程、测验、观测、故事、能力护照与摄影计划都仅保存在当前浏览器。导出 UserV4 JSON 可备份或迁移；导入会先完整校验，再一次性替换。</p><p class="storage-status" id="storage-status" role="status"></p><p class="storage-issues" id="storage-issues" role="status" hidden></p></div><div class="data-actions"><button class="button button-primary" id="export-data" type="button">导出我的数据</button><button class="button button-ghost" id="import-data-button" type="button">导入备份</button><input id="import-data" type="file" accept="application/json,.json" hidden><button class="text-button" id="print-progress" type="button">打印学习记录</button><button class="text-button danger-button" id="clear-data" type="button">清除全部本机数据</button></div></div>
         <div class="personal-grid">
           <section class="personal-card quiz-history-card"><div class="personal-card-heading"><h3>课程完成与测验</h3><span id="quiz-history-count">0 次</span></div><div id="quiz-history"></div></section>
           <section class="personal-card favorites-card"><div class="personal-card-heading"><h3>我的恒星收藏</h3><span id="favorite-count">0 颗</span></div><div id="favorites-list"></div></section>
-          <section class="personal-card">
+          <section class="personal-card observation-card">
             <div class="personal-card-heading"><h3>观测手账</h3><span>本地保存</span></div>
             <form id="observation-form" class="stack-form">
               <div class="form-row"><label>日期<input id="observation-date" type="date" required></label><label>地点<input id="observation-location" type="text" placeholder="例如：郊外山顶" required></label></div>
               <label>观察目标<input id="observation-target" type="text" placeholder="例如：夏季大三角" required></label>
               <label>天空条件<select id="observation-seeing"><option>晴朗，银河清晰</option><option>晴朗，可见主要亮星</option><option>薄云，间歇可见</option><option>光害较强，仅见亮星</option></select></label>
-              <label>观察笔记<textarea id="observation-notes" rows="3" placeholder="记录方位、颜色、辨认过程和新问题…"></textarea></label>
+              <div class="form-row"><label>Bortle 光害（可选）<select id="observation-bortle"><option value="">未估计</option><option value="1">1 · 极暗</option><option value="2">2 · 很暗</option><option value="3">3 · 暗</option><option value="4">4 · 郊区过渡</option><option value="5">5 · 郊区</option><option value="6">6 · 明亮郊区</option><option value="7">7 · 郊区 / 城市边缘</option><option value="8">8 · 城市</option><option value="9">9 · 市中心</option></select></label><label>极限星等（可选）<input id="observation-limiting-magnitude" type="number" min="-2" max="30" step="0.1" placeholder="例如 5.5"></label></div>
+              <div class="form-row"><label>观测时长（分钟）<input id="observation-duration" type="number" min="0" max="1440" step="1" placeholder="例如 45"></label><label>器材（可选）<input id="observation-equipment" type="text" maxlength="500" placeholder="肉眼、双筒或望远镜"></label></div>
+              <div class="form-row"><label>纬度（可选，北正南负）<input id="observation-latitude" type="number" min="-90" max="90" step="0.0001"></label><label>经度（可选，东正西负）<input id="observation-longitude" type="number" min="-180" max="180" step="0.0001"></label></div>
+              <label>关联目标计划 ID（可选）<input id="observation-target-id" type="text" maxlength="80" placeholder="例如 target-…" autocomplete="off" spellcheck="false"></label>
+              <label>可复核证据<textarea id="observation-evidence" rows="2" maxlength="2000" placeholder="素描、照片文件名、看到的星数、定位步骤或测量结果…"></textarea></label>
+              <fieldset class="observation-abilities"><legend>这次记录可支持哪些护照能力？</legend><div id="observation-ability-options"></div><p class="fine-print">勾选只表示这份记录可能相关；能力等级仍需自行评估，不自动升级。</p></fieldset>
+              <label>观察笔记<textarea id="observation-notes" rows="3" maxlength="5000" placeholder="记录方位、颜色、辨认过程和新问题…"></textarea></label>
               <button class="button button-primary" type="submit">保存这次观测</button>
             </form>
             <div class="saved-items" id="observation-list"></div>
@@ -484,6 +630,10 @@
             <div class="saved-items" id="story-list"></div>
           </section>
         </div>
+        <section class="observing-kit" aria-labelledby="observing-kit-title">
+          <div class="subsection-heading"><div><p class="mini-label">TARGETS & DARK-SITE CARDS</p><h3 id="observing-kit-title">把想看的星空，变成可复核的计划</h3></div><p class="section-note">目标与地点均由你手工记录；不使用实时光害地图，也不判断天气、通行权限或野外安全。</p></div>
+          <div class="observing-kit-grid"><div id="target-plan-board"></div><div id="dark-site-library"></div></div>
+        </section>
         <div class="citizen-science">
           <div><p class="mini-label">CITIZEN SCIENCE</p><h3>从学习者成为真实观测的贡献者</h3><p>熟悉认星后，可以参与全球夜空光害监测或浏览天文公众科学项目。参与前请阅读项目方法与安全说明。</p></div>
           <div class="external-links"><a href="https://www.globeatnight.org/" target="_blank" rel="noopener noreferrer">Globe at Night <span>↗</span></a><a href="https://www.zooniverse.org/" target="_blank" rel="noopener noreferrer">Zooniverse <span>↗</span></a></div>
@@ -504,5 +654,14 @@
   <dialog id="star-dialog" class="star-dialog"><button class="dialog-close" id="dialog-close" aria-label="关闭恒星档案" type="button">×</button><div id="dialog-content"></div></dialog>
   <canvas class="star-cursor" id="star-cursor" aria-hidden="true"></canvas>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script>
+    if ('serviceWorker' in navigator) {
+      addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {
+          document.documentElement.dataset.offline = 'unavailable';
+        });
+      });
+    }
+  </script>
 </body>
 </html>
