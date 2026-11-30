@@ -8,6 +8,79 @@ window.LIZZ = (() => {
   const debounce = (fn, wait = 160) => { let timer; return (...args) => { clearTimeout(timer); timer = setTimeout(() => fn(...args), wait); }; };
   let currentLanguage = 'zh';
   let toastTimer;
+  const motionQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+  const motionListeners = new Set();
+  const numberAnimations = new Map();
+
+  function prefersReducedMotion() {
+    return Boolean(motionQuery?.matches);
+  }
+  function scrollBehavior() {
+    return prefersReducedMotion() ? 'auto' : 'smooth';
+  }
+  function onMotionChange(listener) {
+    if (typeof listener !== 'function') return () => {};
+    motionListeners.add(listener);
+    return () => motionListeners.delete(listener);
+  }
+  function clearMeteors() {
+    const layer = typeof document === 'undefined' ? null : document.getElementById('meteor-layer');
+    layer?.querySelectorAll?.('.meteor-streak').forEach(node => node.remove());
+  }
+  function finishNumberAnimation(node, entry) {
+    if (entry.frame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(entry.frame);
+    node.textContent = entry.format(entry.to);
+    numberAnimations.delete(node);
+  }
+  function setNumber(node, value, format = String, duration = 360) {
+    const target = Number(value);
+    if (!node || !Number.isFinite(target)) return;
+    const formatter = typeof format === 'function' ? format : String;
+    const previous = numberAnimations.get(node);
+    if (previous) finishNumberAnimation(node, previous);
+    const from = Number(node.dataset?.motionValue ?? target);
+    node.dataset.motionValue = String(target);
+    if (prefersReducedMotion() || from === target || duration <= 0 || typeof requestAnimationFrame !== 'function') {
+      node.textContent = formatter(target);
+      return;
+    }
+    const started = typeof performance === 'undefined' ? Date.now() : performance.now();
+    const entry = { frame: 0, to: target, format: formatter };
+    const tick = now => {
+      if (numberAnimations.get(node) !== entry) return;
+      if (prefersReducedMotion()) { finishNumberAnimation(node, entry); return; }
+      const progress = Math.min(1, Math.max(0, (now - started) / duration));
+      const eased = 1 - (1 - progress) ** 3;
+      node.textContent = formatter(from + (target - from) * eased);
+      if (progress < 1) entry.frame = requestAnimationFrame(tick);
+      else finishNumberAnimation(node, entry);
+    };
+    node.textContent = formatter(from);
+    numberAnimations.set(node, entry);
+    entry.frame = requestAnimationFrame(tick);
+  }
+  function meteor(options = {}) {
+    if (prefersReducedMotion() || typeof document === 'undefined') return false;
+    const layer = document.getElementById('meteor-layer');
+    if (!layer) return false;
+    while (layer.children.length >= 4) layer.firstElementChild?.remove();
+    const streak = document.createElement('span');
+    streak.className = 'meteor-streak';
+    streak.style.setProperty('--meteor-x', `${Number.isFinite(options.x) ? options.x : 32 + Math.random() * 42}vw`);
+    streak.style.setProperty('--meteor-y', `${Number.isFinite(options.y) ? options.y : 6 + Math.random() * 22}vh`);
+    streak.addEventListener('animationend', () => streak.remove(), { once: true });
+    layer.appendChild(streak);
+    return true;
+  }
+  function handleMotionChange() {
+    if (prefersReducedMotion()) {
+      clearMeteors();
+      [...numberAnimations].forEach(([node, entry]) => finishNumberAnimation(node, entry));
+    }
+    motionListeners.forEach(listener => listener(prefersReducedMotion()));
+  }
+  if (motionQuery?.addEventListener) motionQuery.addEventListener('change', handleMotionChange);
+  else motionQuery?.addListener?.(handleMotionChange);
 
   function toast(message) {
     const node = $('#toast');
@@ -33,9 +106,9 @@ window.LIZZ = (() => {
   function writeStore(key, value, quiet = false) {
     const field = storeField(key);
     const saved = field && window.LIZZSTORE ? window.LIZZSTORE.set(field, value) : false;
-    if (!saved) {
+    if (!saved || !window.LIZZSTORE?.available) {
       console.warn(`无法保存本地数据 ${key}`);
-      if (!quiet) toast(currentLanguage === 'en' ? 'Browser storage is unavailable or the data is invalid. Your change was not saved.' : '浏览器存储不可用或数据格式无效，本次更改尚未保存。请导出数据后检查浏览器设置。');
+      if (!quiet) toast(currentLanguage === 'en' ? 'Local save failed. This change is not persistently stored; export a backup and check browser storage settings.' : '本地保存未成功，更改未写入持久存储；请导出备份并检查浏览器存储设置。');
     }
     return saved;
   }
@@ -101,6 +174,10 @@ window.LIZZ = (() => {
     '无标签连线猜测': 'Unlabelled line-guessing practice',
     '先凭形态选择星点，再检查精确率与召回率。字母只标识星点，不提前泄露恒星名称。': 'Choose points by shape, then compare precision and recall. Letters identify points without revealing star names.',
     '检查猜测': 'Check guess', '清空重画': 'Clear and redraw',
+    '拖动扇区调整中心方位，拖动两侧手柄调整宽度，拖动顶部手柄调整高度；也可用方向键微调。': 'Drag the sector to change its bearing, drag the side handles to change width, and drag the top handle to change height. Arrow keys also work.',
+    '同一片天空，两种连线语法': 'One sky, two line traditions',
+    '对照天区': 'Comparison sky area',
+    '左侧采用现代星座常见认星线，右侧采用中国星官常见教学分组。星点完全相同，改变的是叙事边界；不对应唯一历史星官界线。': 'The left uses common modern constellation lines; the right uses common Chinese asterism teaching groups. The points are identical, but the narrative boundaries differ. These are not unique historical asterism borders.',
     '无器材南北定向方法复核': 'Review no-equipment north/south methods',
     '只选择你实际能辨认的星群。结果用于比较方法和失效条件，不替代地图、GNSS 或经磁偏角校正的指南针。': 'Select only cues you can actually identify. Results compare methods and failure conditions; they do not replace a map, GNSS or a declination-corrected compass.',
     '能看到北斗斗口两星': 'I can identify both Big Dipper pointer stars', '能看到仙后座 W / M 形': 'I can recognise Cassiopeia’s W / M',
@@ -117,7 +194,28 @@ window.LIZZ = (() => {
     '选择入门、文化或物理路线，完成课程与知识测验。进度仅保存在当前浏览器，不需要注册。': 'Choose a route, finish lessons and knowledge checks. Progress stays in this browser; no account is needed.',
     '观星入门': 'Beginner observing', '文明探索': 'Cultural explorer', '物理进阶': 'Advanced physics',
     '一节 45 分钟的星空课': 'A 45-minute class beneath the stars', '打印课堂提纲': 'Print class outline',
-    '二十四种探索入口': 'Twenty-four ways to explore', '选择主题会跳转到网站内相应板块或工具。': 'Each topic opens a real section or tool.',
+    '恒星与行星，都有可验证的档案': 'Stars and planets, with checkable profiles',
+    '从光谱型到双星、变星与行星，把“是什么、今晚怎么看、用什么看、怎么拍”放在同一张卡片里。所有动态结果均来自本地引擎与近似规则。': 'From spectral types to doubles, variables and planets, each card brings together what it is, whether you can see it tonight, what to use and how to photograph it. All dynamic results come from the local engine and approximate rules.',
+    '适用边界': 'Scope', '静态坐标用于认星与课程对照；视星等、相位和高度是几何近似。任何测算均非精密星历或导航用途，实际观测仍需现场天空、地形与设备条件。': 'Static coordinates support recognition and course comparison; magnitudes, phases and altitudes are geometric approximations. No calculation is a precision ephemeris or for navigation; actual observing still depends on the sky, terrain and equipment.',
+    'OBAFGKM 光谱型速查': 'OBAFGKM spectral-type guide',
+    '光谱型主要反映光球温度与吸收线特征，不能单独判断恒星大小、年龄或演化阶段。': 'Spectral type mainly reflects photospheric temperature and absorption-line features; it cannot by itself determine a star’s size, age or evolutionary stage.',
+    '双星与聚星：先确认能否分开': 'Double and multiple stars: first check whether they split',
+    '角距离、亮度对比与视宁度共同决定分辨率；每一条都给出器材下限、失败条件和拍摄方法。': 'Separation, brightness contrast and seeing jointly determine resolution; every entry includes an equipment minimum, failure conditions and a photographic method.',
+    '变星：用参考星记录亮度变化': 'Variable stars: record brightness changes with comparison stars',
+    '目视星等与摄影测光不是同一件事；固定参考星、曝光和记录格式比一次“看起来更亮”更可靠。': 'Visual magnitudes and photographic photometry are not the same; fixed comparison stars, exposure and record format are more reliable than a single impression that a star looks brighter.',
+    '行星观测窗口计算': 'Planet observing-window calculator',
+    '复用“今晚星图”的时间与坐标，对未来 30 天每 6 小时采样；结果是几何概算，不是天气预报或连续可见区间。': 'Reuses the time and coordinates from Tonight’s Sky and samples the next 30 days every 6 hours. The result is a geometric estimate, not a weather forecast or a continuous visibility interval.',
+    '选择行星': 'Choose a planet', '重新计算窗口': 'Recalculate window',
+    '金星 / 火星：相位与视直径互动': 'Venus / Mars: phase and apparent-diameter explorer',
+    '拖动日期偏移，比较同一行星在 ±180 天内的受光比例、几何距离与视直径。圆盘为示意模拟，非真实照片。': 'Move the date offset to compare illumination, geometric distance and apparent diameter for the same planet across ±180 days. The disk is a schematic simulation, not a photograph.',
+    '日期偏移': 'Date offset', '回到表单日期': 'Return to form date',
+    '八大行星与矮行星档案': 'Eight planets and dwarf-planet profiles',
+    '地球是观测平台；谷神星与阋神星未由当前本地引擎建模，因此只给档案与设备边界，不伪造实时位置。': 'Earth is the observing platform. Ceres and Eris are not modelled by the current local engine, so they receive profiles and equipment limits only, with no invented live positions.',
+    '木星与四颗伽利略卫星': 'Jupiter and the four Galilean moons',
+    '使用本地 astronomy-engine 的木卫位置投影到天球切平面；仅比较相对位置，不预测凌木、食或卫星影子。': 'Local astronomy-engine moon positions are projected onto a sky-plane tangent basis. Only relative positions are compared; transits, eclipses and shadow transits are not predicted.',
+    '月面目标与明暗界线': 'Lunar targets and the terminator',
+    '月海、环形山与辐射纹需要不同月相和曝光；标记为近似位置，天平动会改变可见比例。': 'Maria, craters and ray systems need different phases and exposures. Markers are approximate, and libration changes the visible fraction.',
+    '二十八种探索入口': 'Twenty-eight ways to explore', '选择主题会跳转到网站内相应板块或工具。': 'Each topic opens a real section or tool.',
     '把一次仰望，写成自己的宇宙': 'Turn every look upward into your own universe',
     '收藏感兴趣的恒星，记录观测，也可以基于真实星群写自己的故事。内容保存在本机，不会自动上传。': 'Save favourite stars, record observations and write stories rooted in real patterns. Everything remains on this device.',
     '我的恒星收藏': 'My favourite stars', '观测手账': 'Observation journal', '本地保存': 'Saved locally',
@@ -171,6 +269,10 @@ window.LIZZ = (() => {
     '点击翻面 · 看解释': 'Tap to flip · read why', '为什么这样记': 'Why this helps',
     '再点一次翻回': 'Tap again to flip back', '上一张': 'Previous', '下一张': 'Next', '随机一张': 'Random card',
     '今日星愿': 'Today’s star wish', '复制这句星愿': 'Copy this wish', '换一句': 'Another wish',
+    '看一颗流星': 'Show a meteor', '流星为装饰动画，不代表真实天象；系统开启“减少动态效果”时不会播放。': 'The meteor is a decorative animation, not a real sky event; it stays off when reduced motion is enabled.',
+    '播放轨道示意': 'Play orbit schematic', '暂停轨道示意': 'Pause orbit schematic',
+    '动画只表示相对运动，不按真实时间或真实轨道比例。': 'The animation shows relative motion only, not real time or true orbital scale.',
+    '系统已开启“减少动态效果”，轨道保持静止；参数与数值仍可正常调整。': 'Reduced motion is enabled, so the orbit stays still; parameters and values remain adjustable.',
     '星愿在本机按日期自动轮换，不采集任何个人信息。': 'Wishes rotate by date on this device; no personal information is collected.',
     '全部助记卡': 'All memory cards', '覆盖认星、季节、物理概念与摄影安全；点击任意卡片进入翻卡。': 'Observing, seasons, physics and photography safety; select any card to open it.',
     '十二次浪漫而准确的宇宙阅读': 'Twelve romantic and accurate readings of the cosmos',
@@ -188,6 +290,11 @@ window.LIZZ = (() => {
     '云量、月光与光害由你手工填写；计算器不会把它们伪装成天气预报。': 'Cloud cover, moonlight and skyglow are entered manually; the calculator never presents them as a weather forecast.',
     '拍摄目标': 'Imaging target', '单张星空 / 银河': 'Single sky / Milky Way', '银河全景 / 拼接': 'Milky Way panorama', '日转夜': 'Day-to-night', '极光 / 光象': 'Aurora / light phenomenon',
     '全画幅 36×24 mm': 'Full frame · 36×24 mm', 'APS-C 23.5×15.6 mm': 'APS-C · 23.5×15.6 mm', 'M4/3 17.3×13 mm': 'M4/3 · 17.3×13 mm', '1 英寸 13.2×8.8 mm': '1-inch · 13.2×8.8 mm',
+    '像元尺寸（μm，可选）': 'Pixel pitch (μm, optional)', '留空则仅用 500 法则': 'Leave blank to use only the 500 rule',
+    '把“大概要拍多久”变成可复核的计算': 'Turn “roughly how long?” into checkable calculations',
+    '所有计算都在本机完成；结果是试拍与流程决策起点，不是成像保证。': 'Every calculation runs locally; results are starting points for test frames and workflow decisions, not imaging guarantees.',
+    '六条后期路线：先决定流程，再打开软件': 'Six post-processing routes: decide the workflow before opening software',
+    '每条路线都给出步骤、起始参数、常见错误和可用的本地计算器；不绑定具体软件。': 'Each route provides steps, starting parameters, common errors and a working local calculator, without tying you to specific software.',
     'Bortle 光害等级': 'Bortle skyglow class', '跟踪状态': 'Tracking state', '固定 / 无跟踪': 'Fixed / untracked', '赤道仪 / 星野跟踪': 'Equatorial / star tracking', '月光比例（%）': 'Moon illumination (%)',
     '计划日期与时间（可选）': 'Plan date and time (optional)', '地点备注（可选）': 'Site note (optional)', '例如：郊外山顶，仅本机保存': 'e.g. a hill outside town · stored locally',
     '生成决策与起始参数': 'Generate decision and starting settings', '结果仅为试拍起点': 'Results are test-frame starting points only', '已保存的摄影计划': 'Saved photo plans',
@@ -270,8 +377,8 @@ window.LIZZ = (() => {
   const choose = (zh, en) => currentLanguage === 'en' ? en : zh;
   function setLanguage(language, notify = true) {
     currentLanguage = language === 'en' ? 'en' : 'zh';
-    writeStore('lizzstar-language', currentLanguage, true);
     applyLanguage(currentLanguage);
+    writeStore('lizzstar-language', currentLanguage);
     if (notify) document.dispatchEvent(new CustomEvent('lizz:language', { detail: currentLanguage }));
   }
   function initLanguage() {
@@ -284,9 +391,12 @@ window.LIZZ = (() => {
     return date.toISOString().slice(0, 10);
   }
 
+  const motion = Object.freeze({ prefersReducedMotion, reduced: prefersReducedMotion, scrollBehavior, onMotionChange, setNumber, meteor });
+
   return {
     $, $$, escapeHTML, formatNumber, debounce, toast, readStore, writeStore,
-    pick, choose, setLanguage, initLanguage, applyLanguage, getLocalDate,
+    pick, choose, setLanguage, initLanguage, applyLanguage, getLocalDate, motion,
     get language() { return currentLanguage; }
   };
 })();
+if (typeof module === 'object' && module.exports) module.exports = window.LIZZ;

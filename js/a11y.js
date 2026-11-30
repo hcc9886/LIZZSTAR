@@ -61,11 +61,17 @@
 
   function nameDialog(dialog) {
     if (!dialog) return;
-    let heading = $('h2', dialog);
+    const heading = $('h2', dialog);
     if (!heading) return;
     if (!heading.id) heading.id = `dialog-title-${++dialogSequence}`;
     dialog.setAttribute('aria-labelledby', heading.id);
-    dialog.setAttribute('aria-describedby', heading.id);
+    const description = $('.latin-name, .dialog-header > p:not(.mini-label), .dialog-section > p', dialog);
+    if (description) {
+      if (!description.id) description.id = `dialog-description-${++dialogSequence}`;
+      dialog.setAttribute('aria-describedby', description.id);
+    } else {
+      dialog.removeAttribute('aria-describedby');
+    }
   }
 
   function focusSection(id) {

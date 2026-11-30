@@ -10,12 +10,27 @@
     'alioth-favorites': 'favorites', 'alioth-observations': 'observations', 'alioth-stories': 'stories', 'alioth-family-mode': 'familyMode'
   };
   let storage = null;
+  let persistent = false;
   let state = S.createDefaultState();
   let available = false;
   let issues = [];
   let initialized = false;
 
   const clone = value => JSON.parse(JSON.stringify(value));
+  const memoryStorage = () => {
+    const data = new Map();
+    return {
+      getItem: key => data.has(key) ? data.get(key) : null,
+      setItem: (key, value) => data.set(key, String(value)),
+      removeItem: key => data.delete(key),
+      key: index => [...data.keys()][index] ?? null,
+      get length() { return data.size; }
+    };
+  };
+  const notifyStorageError = reason => {
+    if (typeof document === 'undefined' || typeof CustomEvent === 'undefined') return;
+    document.dispatchEvent(new CustomEvent('lizz:storage-error', { detail: { reason } }));
+  };
   const byteLength = value => {
     if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(value).length;
     try { return new Blob([value]).size; } catch (error) { return value.length; }
@@ -45,7 +60,14 @@
     try {
       storage.setItem(KEY, JSON.stringify(next));
       state = clone(next);
+      if (!persistent) {
+        available = false;
+        issues = [...new Set([...issues, 'storage-unavailable'])];
+        notifyStorageError('storage-unavailable');
+        return true;
+      }
       available = true;
+      issues = issues.filter(issue => issue !== 'save-failed' && issue !== 'storage-unavailable');
       return true;
     } catch (error) {
       try {
@@ -54,6 +76,8 @@
         else storage.removeItem(KEY);
       } catch (rollbackError) { console.warn('LIZZSTAR 存储回滚失败', rollbackError); }
       available = false;
+      issues = [...new Set([...issues, 'save-failed'])];
+      notifyStorageError(error?.name || 'storage-error');
       return false;
     }
   }
@@ -73,28 +97,40 @@
       if (oldProgress.exists && !oldProgress.error && !migrated.progress.length) migrated.progress = legacyProgress(oldProgress.value);
       const clean = S.sanitizeState(migrated);
       issues = clean.errors;
-      if (!commit(clean.state)) issues.push('浏览器存储不可用');
+      if (!commit(clean.state) && !issues.includes('storage-unavailable')) issues.push('storage-unavailable');
       return;
     }
     if (existing.error || existing.raw === null) {
       issues = ['本地状态无法解析，已使用空白状态并保留原始内容'];
       try { if (!storage.getItem(CORRUPT_KEY)) storage.setItem(CORRUPT_KEY, existing.raw || ''); } catch (error) { available = false; }
       const clean = S.sanitizeState({});
-      if (!commit(clean.state)) issues.push('浏览器存储不可用');
+      if (!commit(clean.state) && !issues.includes('storage-unavailable')) issues.push('storage-unavailable');
       return;
     }
     const clean = S.sanitizeState(existing.value);
     issues = clean.errors;
     state = clean.state;
-    available = true;
+    available = persistent;
     if (issues.length) commit(state);
   }
 
   function init(targetStorage) {
     if (initialized) return;
-    storage = targetStorage || (typeof window !== 'undefined' ? window.localStorage : null);
     initialized = true;
-    if (!storage) { available = false; issues = ['浏览器存储不可用']; return; }
+    if (targetStorage) {
+      storage = targetStorage;
+      persistent = true;
+    } else {
+      try {
+        storage = typeof window !== 'undefined' ? window.localStorage : null;
+        persistent = Boolean(storage);
+      } catch (error) {
+        storage = null;
+        persistent = false;
+      }
+      if (!storage) storage = memoryStorage();
+    }
+    if (!storage) { available = false; issues = ['storage-unavailable']; return; }
     load();
     try {
       storage.addEventListener?.('storage', event => {
@@ -140,8 +176,8 @@
     if (!result.state) return { ok: false, errors: result.errors };
     result.state.updatedAt = new Date().toISOString();
     if (!commit(result.state)) return { ok: false, errors: ['浏览器存储不可用，原状态未改变'] };
-    issues = [];
-    return { ok: true, errors: [] };
+    issues = persistent ? [] : ['storage-unavailable'];
+    return { ok: true, persistent, errors: persistent ? [] : ['导入仅保留在当前页面内存，刷新或关闭后将丢失'] };
   }
 
   function clear() {
@@ -152,8 +188,14 @@
     try {
       keys.forEach(key => storage.removeItem(key));
       state = S.createDefaultState();
-      issues = [];
-      available = true;
+      if (!persistent) {
+        issues = ['storage-unavailable'];
+        available = false;
+        notifyStorageError('storage-unavailable');
+      } else {
+        issues = [];
+        available = true;
+      }
       return true;
     } catch (error) {
       previous.forEach(item => { try { if (item.exists) storage.setItem(item.key, item.raw); else storage.removeItem(item.key); } catch (rollbackError) { console.warn('LIZZSTAR 清除回滚失败', rollbackError); } });

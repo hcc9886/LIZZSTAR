@@ -32,6 +32,53 @@
     return clean;
   };
   const idList = value => Array.isArray(value) ? [...new Set(value.map(item => identifier(item)).filter(Boolean))].slice(0, LIMITS.favorites) : [];
+  const courseReadingFields = Object.freeze({
+    date: 10, time: 5, altitude: 90, latitude: 90, phaseEstimate: 30,
+    cloud: 20, terminator: 1000, notes: 1000
+  });
+  const courseRules = Object.freeze({
+    'venus-altitude': Object.freeze({ minimum: 3, required: ['date', 'time', 'altitude', 'cloud'] }),
+    'polaris-latitude': Object.freeze({ minimum: 2, required: ['date', 'time', 'latitude', 'altitude'] }),
+    'lunar-terminator': Object.freeze({ minimum: 3, required: ['date', 'time', 'terminator'], distinctDates: true })
+  });
+  const courseReadings = value => {
+    if (!Array.isArray(value) || !value.length || value.length > 20) return { valid: false, readings: [] };
+    const readings = [];
+    let valid = true;
+    value.forEach(item => {
+      if (!isObject(item)) { valid = false; return; }
+      const row = {};
+      const date = typeof item.date === 'string' ? item.date.trim() : '';
+      const time = typeof item.time === 'string' ? item.time.trim() : '';
+      if (!isoDate(`${date}T00:00:00`) || !/^(\d{4})-(\d{2})-(\d{2})$/.test(date) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) valid = false;
+      row.date = date.slice(0, 10);
+      row.time = time.slice(0, 5);
+      if (item.altitude !== undefined && item.altitude !== '') {
+        const altitude = number(item.altitude, -10, 90);
+        if (altitude === null) valid = false; else row.altitude = altitude;
+      }
+      if (item.latitude !== undefined && item.latitude !== '') {
+        const latitude = number(item.latitude, 0, 90);
+        if (latitude === null) valid = false; else row.latitude = latitude;
+      }
+      if (item.phaseEstimate !== undefined && item.phaseEstimate !== '') {
+        const phase = number(item.phaseEstimate, 0, 30);
+        if (phase === null) valid = false; else row.phaseEstimate = phase;
+      }
+      if (item.cloud !== undefined && item.cloud !== '') {
+        const cloud = typeof item.cloud === 'string' ? item.cloud.trim().toLowerCase() : '';
+        if (!['clear', 'thin-cloud', 'overcast'].includes(cloud)) valid = false; else row.cloud = cloud.slice(0, 20);
+      }
+      ['terminator', 'notes'].forEach(key => {
+        if (item[key] === undefined || item[key] === '') return;
+        if (typeof item[key] !== 'string' || item[key].length > courseReadingFields[key]) { valid = false; return; }
+        const text = item[key].trim();
+        if (text) row[key] = text;
+      });
+      readings.push(row);
+    });
+    return { valid: valid && readings.length > 0, readings };
+  };
 
   function createDefaultState() {
     const timestamp = now();
@@ -44,7 +91,7 @@
     };
   }
 
-  function sanitizeRecord(type, value) {
+  function sanitizeRecord(type, value, strict = false) {
     if (!isObject(value)) return null;
     if (type === 'quizHistory') {
       const total = integer(value.total, 1, 50, 0);
@@ -62,10 +109,10 @@
     if (type === 'observations') {
       const date = /^\d{4}-\d{2}-\d{2}$/.test(value.date || '') ? isoDate(`${value.date}T00:00:00`) : '';
       if (!identifier(value.id) || !date || !text(value.location, 120).trim() || !text(value.target, 120).trim()) return null;
-      const latitude = value.latitude === undefined || value.latitude === '' ? null : number(value.latitude, -90, 90);
-      const longitude = value.longitude === undefined || value.longitude === '' ? null : number(value.longitude, -180, 180);
-      if ((value.latitude !== undefined && value.latitude !== '' && latitude === null) || (value.longitude !== undefined && value.longitude !== '' && longitude === null)) return null;
-      return {
+      const latitude = value.latitude === undefined || value.latitude === null || value.latitude === '' ? null : number(value.latitude, -90, 90);
+      const longitude = value.longitude === undefined || value.longitude === null || value.longitude === '' ? null : number(value.longitude, -180, 180);
+      if ((value.latitude !== undefined && value.latitude !== null && value.latitude !== '' && latitude === null) || (value.longitude !== undefined && value.longitude !== null && value.longitude !== '' && longitude === null)) return null;
+      const record = {
         id: identifier(value.id), date: date.slice(0, 10), location: text(value.location, 120).trim(), target: text(value.target, 120).trim(),
         seeing: text(value.seeing, 120), notes: text(value.notes, 5000), latitude, longitude,
         bortle: value.bortle === undefined || value.bortle === '' ? null : integer(value.bortle, 1, 9, 0) || null,
@@ -73,6 +120,19 @@
         equipment: text(value.equipment, 500), durationMinutes: number(value.durationMinutes, 0, 1440, 0),
         targetId: identifier(value.targetId), abilityIds: idList(value.abilityIds), evidence: text(value.evidence, 2000)
       };
+      const courseId = identifier(value.courseId);
+      if (courseId || value.readings !== undefined) {
+        const rule = courseRules[courseId];
+        const cleaned = rule ? courseReadings(value.readings) : { valid: false, readings: [] };
+        const complete = cleaned.valid && cleaned.readings.length >= rule?.minimum
+          && cleaned.readings.every(row => rule.required.every(field => row[field] !== undefined))
+          && (!rule.distinctDates || new Set(cleaned.readings.map(row => row.date)).size >= rule.minimum);
+        if (rule && complete) {
+          record.courseId = courseId;
+          record.readings = cleaned.readings;
+        } else if (strict) return null;
+      }
+      return record;
     }
     if (type === 'stories') {
       if (!identifier(value.id) || !text(value.title, 160).trim() || !text(value.text, 12000).trim()) return null;
@@ -88,9 +148,9 @@
     }
     if (type === 'targets') {
       if (!identifier(value.id) || !text(value.name, 160).trim()) return null;
-      const latitude = value.latitude === undefined || value.latitude === '' ? null : number(value.latitude, -90, 90);
-      const longitude = value.longitude === undefined || value.longitude === '' ? null : number(value.longitude, -180, 180);
-      if ((value.latitude !== undefined && value.latitude !== '' && latitude === null) || (value.longitude !== undefined && value.longitude !== '' && longitude === null)) return null;
+      const latitude = value.latitude === undefined || value.latitude === null || value.latitude === '' ? null : number(value.latitude, -90, 90);
+      const longitude = value.longitude === undefined || value.longitude === null || value.longitude === '' ? null : number(value.longitude, -180, 180);
+      if ((value.latitude !== undefined && value.latitude !== null && value.latitude !== '' && latitude === null) || (value.longitude !== undefined && value.longitude !== null && value.longitude !== '' && longitude === null)) return null;
       return { id: identifier(value.id), name: text(value.name, 160).trim(), type: text(value.type, 80), date: text(value.date, 40), latitude, longitude, notes: text(value.notes, 2000), status: text(value.status, 40, 'planned') };
     }
     if (type === 'photoPlans') {
@@ -114,7 +174,7 @@
       if (strict && value.length > LIMITS[key]) errors.push(`${key} 超过 ${LIMITS[key]} 条限制`);
       const items = [];
       value.slice(0, LIMITS[key]).forEach((item, index) => {
-        const clean = key === 'favorites' || key === 'progress' || key === 'photoChecklist' ? identifier(item) : sanitizeRecord(key, item);
+        const clean = key === 'favorites' || key === 'progress' || key === 'photoChecklist' ? identifier(item) : sanitizeRecord(key, item, strict);
         if (clean) items.push(clean); else if (strict) errors.push(`${key}[${index}] 格式无效`);
       });
       if (key === 'favorites' || key === 'progress' || key === 'photoChecklist') {

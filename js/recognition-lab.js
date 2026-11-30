@@ -16,6 +16,13 @@
     seasonAnchors: [],
     obstructionKey: null,
     obstructionOptionsKey: '',
+    obstructionDrag: null,
+    obstructionOptionsKey: '',
+    comparisonId: 'orion',
+    comparisonOptionsKey: '',
+    comparisonIntroKey: '',
+    seasonIntroKey: '',
+    animateGuessEdge: null,
     navigationReview: null
   };
 
@@ -54,6 +61,57 @@
   };
   const edgeKey = (first, second) => JSON.stringify([first, second].sort());
   const pointLabel = index => index < 26 ? String.fromCharCode(65 + index) : `P${index + 1}`;
+  const COMPARISON_COLORS = ['#8fd3c7', '#f4d9a6', '#b9ade8', '#e7a4a4', '#8db8e8'];
+  const COMPARISONS = [
+    {
+      id: 'orion',
+      groups: [
+        { zh: '参宿', en: 'Shen · Three Stars', points: ['betelgeuse', 'bellatrix', 'alnitak', 'alnilam', 'mintaka', 'saiph', 'rigel'], lines: [['betelgeuse', 'bellatrix'], ['betelgeuse', 'alnitak'], ['bellatrix', 'mintaka'], ['alnitak', 'alnilam'], ['alnilam', 'mintaka'], ['alnitak', 'saiph'], ['mintaka', 'rigel'], ['saiph', 'rigel']] },
+        { zh: '觜宿', en: 'Zi · Turtle Beak', points: ['meissa'], lines: [] }
+      ],
+      noteZh: '参宿覆盖猎户座肩、腰带与脚部，觜一则单独立在头部；现代星座边界不会把这两组分开命名。',
+      noteEn: 'Shen groups Orion’s shoulders, belt and feet, while Zi stands alone at the head; the modern constellation boundary does not separate these names.'
+    },
+    {
+      id: 'ursa-major',
+      groups: [
+        { zh: '斗魁', en: 'Doukui · Dipper bowl', points: ['dubhe', 'merak', 'phecda', 'megrez'], lines: [['dubhe', 'merak'], ['merak', 'phecda'], ['phecda', 'megrez'], ['megrez', 'dubhe']] },
+        { zh: '斗柄', en: 'Doubing · Dipper handle', points: ['megrez', 'alioth', 'mizar', 'alkaid'], lines: [['megrez', 'alioth'], ['alioth', 'mizar'], ['mizar', 'alkaid']] }
+      ],
+      noteZh: '北斗七星在两种体系里都是同一组星；中国星官常再分为斗魁与斗柄，现代星座图则通常把七星连成一个北斗。',
+      noteEn: 'Both systems use the same seven stars. Chinese asterism teaching often divides the bowl and handle, while a modern constellation figure usually draws one Big Dipper.'
+    },
+    {
+      id: 'cygnus',
+      groups: [
+        { zh: '天津', en: 'Tianjin · Celestial Ford', points: ['deneb', 'sadr', 'delta-cyg', 'gienah'], lines: [['deneb', 'sadr'], ['sadr', 'delta-cyg'], ['sadr', 'gienah']] },
+        { zh: '辇道', en: 'Niandao · Imperial Passage', points: ['albireo'], lines: [] }
+      ],
+      noteZh: '天津横跨天鹅座亮星，辇道增七另属辇道；右图是常见教学分组，不是唯一历史连线。',
+      noteEn: 'Tianjin spans Cygnus’s bright stars, while Albireo belongs to Niandao. The grouping is a teaching aid, not a unique historical line scheme.'
+    },
+    {
+      id: 'scorpius',
+      groups: [
+        { zh: '房宿', en: 'Fang · Room', points: ['graffias', 'dschubba', 'pi-sco'], lines: [['graffias', 'dschubba'], ['dschubba', 'pi-sco']] },
+        { zh: '心宿', en: 'Xin · Heart', points: ['sigma-sco', 'antares'], lines: [['sigma-sco', 'antares']] },
+        { zh: '尾宿', en: 'Wei · Tail', points: ['epsilon-sco', 'mu-sco', 'zeta-sco', 'eta-sco', 'theta-sco', 'shaula', 'lesath'], lines: [['epsilon-sco', 'mu-sco'], ['mu-sco', 'zeta-sco'], ['zeta-sco', 'eta-sco'], ['eta-sco', 'theta-sco'], ['theta-sco', 'shaula'], ['shaula', 'lesath']] }
+      ],
+      noteZh: '房、心、尾三宿把天蝎座头胸与弯尾拆成有名称的区段；西方星座图更强调一整只蝎子的轮廓。',
+      noteEn: 'Fang, Xin and Wei name sections of the scorpion’s head, heart and curved tail; the Western figure emphasises one continuous scorpion outline.'
+    },
+    {
+      id: 'taurus',
+      groups: [
+        { zh: '毕宿', en: 'Bi · Net', points: ['theta-tau', 'lambda-tau', 'aldebaran', 'hyadum'], lines: [['theta-tau', 'lambda-tau'], ['aldebaran', 'theta-tau'], ['aldebaran', 'hyadum']] },
+        { zh: '昴宿', en: 'Mao · Pleiades', points: ['alcyone'], lines: [] },
+        { zh: '天关', en: 'Tianguan · Celestial Pass', points: ['zeta-tau'], lines: [] },
+        { zh: '五车', en: 'Wuche · Five Chariots', points: ['elnath'], lines: [] }
+      ],
+      noteZh: '毕宿、昴宿、天关与五车把金牛座亮星划入不同星官；现代金牛座图则用角、脸与V形牛头连续连接。',
+      noteEn: 'Bi, Mao, Tianguan and Wuche place Taurus’s bright stars in different asterisms; the modern figure connects the horns, face and V-shaped head.'
+    }
+  ];
 
   function obstructionDecision(options = {}) {
     if (!options || typeof options !== 'object') throw new TypeError('obstructionDecision needs an options object.');
@@ -143,6 +201,17 @@
       guessedCount: guessedSet.size,
       precision: guessedSet.size ? matched / guessedSet.size : 0,
       recall: expectedSet.size ? matched / expectedSet.size : 0
+    };
+  }
+
+  function compareGuessedLines(expected, guessed) {
+    const expectedSet = uniqueEdges(expected);
+    const guessedSet = uniqueEdges(guessed);
+    const pair = key => JSON.parse(key);
+    return {
+      matched: [...expectedSet].filter(key => guessedSet.has(key)).map(pair),
+      extra: [...guessedSet].filter(key => !expectedSet.has(key)).map(pair),
+      missed: [...expectedSet].filter(key => !guessedSet.has(key)).map(pair)
     };
   }
 
@@ -340,15 +409,15 @@
     return language() === 'en' ? (GUIDE_EN[value] || 'The local season guide has no English translation for this entry; treat it only as a teaching anchor.') : value;
   }
 
-  function schematicDiagram(diagram) {
+  function schematicDiagram(diagram, intro = false) {
     if (!diagram.points.length) return '';
     const lines = diagram.lines.map(([first, second]) => {
       const a = diagram.byId.get(first);
       const b = diagram.byId.get(second);
-      return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#b9ade8" stroke-width="1.2"/>`;
+      return `<line pathLength="1" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#b9ade8" stroke-width="1.2"/>`;
     }).join('');
     const points = diagram.points.map(point => `<circle cx="${point.x}" cy="${point.y}" r="1.5" fill="#fff0d7"/>`).join('');
-    return `<svg class="recognition-season-diagram" viewBox="-6 -6 112 69" role="img" aria-label="${esc(choose('星座形态示意，不是精确天球投影', 'Schematic constellation pattern, not an accurate sky projection'))}"><title>${esc(choose('仅用于辨认形态', 'Shape recognition only'))}</title><g class="recognition-diagram-lines">${lines}</g><g class="recognition-diagram-stars">${points}</g></svg>`;
+    return `<svg class="recognition-season-diagram${intro ? ' is-intro' : ''}" viewBox="-6 -6 112 69" role="img" aria-label="${esc(choose('星座形态示意，不是精确天球投影', 'Schematic constellation pattern, not an accurate sky projection'))}"><title>${esc(choose('仅用于辨认形态', 'Shape recognition only'))}</title><g class="recognition-diagram-lines">${lines}</g><g class="recognition-diagram-stars">${points}</g></svg>`;
   }
 
   function renderSeason() {
@@ -366,6 +435,9 @@
     const selectedSeason = selectedValue('recognition-season', 'spring');
     const season = SEASONS.includes(selectedSeason) ? selectedSeason : 'spring';
     const hemisphere = selectedValue('recognition-hemisphere', 'north') === 'south' ? 'south' : 'north';
+    const seasonIntroKey = `${language()}|${season}|${hemisphere}`;
+    const seasonIntro = state.seasonIntroKey !== seasonIntroKey;
+    state.seasonIntroKey = seasonIntroKey;
     const guide = Array.isArray(root.LIZZSTAR_TOOLS?.timeSeasonGuide) ? root.LIZZSTAR_TOOLS.timeSeasonGuide.find(item => item?.id === season) : null;
     const guideCue = guide ? (hemisphere === 'south' ? guide.southernSky : guide.northernSky) : '';
     const limitations = Array.isArray(guide?.limitations) ? guide.limitations.map(guideText) : [];
@@ -378,7 +450,7 @@
     const cards = records.map(item => {
       const position = horizontalPosition(item.anchor.star, sky);
       const cue = language() === 'en' ? (item.constellation.findingEn || item.constellation.featureEn) : (item.constellation.finding || item.constellation.feature);
-      return `<article class="recognition-season-card"><div class="recognition-card-heading"><h4>${esc(displayName(item.constellation))}</h4><span>${esc(hemisphere === 'south' ? choose('南天筛选', 'Southern filter') : choose('北天筛选', 'Northern filter'))}</span></div>${schematicDiagram(item.diagram)}<p>${esc(cue || choose('暂无辨认线索。', 'No finding cue is available.'))}</p><p class="recognition-anchor"><strong>${esc(choose('锚点亮星', 'Anchor star'))}:</strong> ${esc(displayName(item.anchor.star || item.anchor.point, choose('未收录', 'Not catalogued')))}</p><p>${esc(positionText(position))}</p><small>${esc(choose('近似计算 · 形态示意 · 非实时可见性保证', 'Approximate calculation · schematic shape · not a visibility guarantee'))}</small></article>`;
+      return `<article class="recognition-season-card"><div class="recognition-card-heading"><h4>${esc(displayName(item.constellation))}</h4><span>${esc(hemisphere === 'south' ? choose('南天筛选', 'Southern filter') : choose('北天筛选', 'Northern filter'))}</span></div>${schematicDiagram(item.diagram, seasonIntro)}<p>${esc(cue || choose('暂无辨认线索。', 'No finding cue is available.'))}</p><p class="recognition-anchor"><strong>${esc(choose('锚点亮星', 'Anchor star'))}:</strong> ${esc(displayName(item.anchor.star || item.anchor.point, choose('未收录', 'Not catalogued')))}</p><p>${esc(positionText(position))}</p><small>${esc(choose('近似计算 · 形态示意 · 非实时可见性保证', 'Approximate calculation · schematic shape · not a visibility guarantee'))}</small></article>`;
     }).join('');
     container.innerHTML = `${context}<div class="recognition-season-grid">${cards}</div><p class="fine-print">${esc(choose('方位约定：0° 为北，90° 为东，180° 为南，270° 为西。未计入地形、月球、天气、光害与大气消光。', 'Azimuth convention: 0° north, 90° east, 180° south, 270° west. Terrain, Moon, weather, skyglow and atmospheric extinction are excluded.'))}</p>`;
   }
@@ -410,35 +482,219 @@
     select.disabled = !state.seasonAnchors.length;
   }
 
-  function renderObstruction() {
-    const result = byId(documentOrNull(), 'recognition-obstruction-result');
-    if (!result) return;
+  function obstructionContext() {
     obstructionOptions();
     const selected = byId(documentOrNull(), 'recognition-obstruction-target');
     if (selected?.value) state.obstructionKey = selected.value;
     const item = state.seasonAnchors.find(anchor => anchor.key === state.obstructionKey);
+    if (!item) return { item: null };
+    const sky = skyContext();
+    const position = horizontalPosition(item.anchor.star, sky);
+    if (!position) return { item, position: null };
+    const height = clamp(numberValue(byId(documentOrNull(), 'recognition-obstruction-height'), 20), 0, 90);
+    const bearing = clamp(numberValue(byId(documentOrNull(), 'recognition-obstruction-bearing'), 0), -180, 180);
+    const width = clamp(numberValue(byId(documentOrNull(), 'recognition-obstruction-width'), 90), 0, 360);
+    let decision = null;
+    try { decision = obstructionDecision({ altitude: position.altitude, azimuth: position.azimuth, height, bearing, width }); } catch (_) { decision = null; }
+    return { item, sky, position, height, bearing, width, decision };
+  }
+
+  function obstructionRectangles(bearing, width) {
+    const centre = wrap(bearing);
+    if (width >= 360) return [[0, 360]];
+    const start = wrap(centre - width / 2);
+    const end = wrap(centre + width / 2);
+    return start <= end ? [[start, end]] : [[start, 360], [0, end]];
+  }
+
+  function renderObstructionResult(context) {
+    const result = byId(documentOrNull(), 'recognition-obstruction-result');
+    if (!result) return;
+    const { item, position, height, bearing, width, decision } = context;
     if (!item) {
       result.innerHTML = `<p>${esc(choose('没有可测试的锚点。请选择有星座记录与真实恒星坐标的季节筛选。', 'No testable anchor is available. Choose a season with constellation records and catalogue star coordinates.'))}</p>`;
       return;
     }
-    const sky = skyContext();
-    const position = horizontalPosition(item.anchor.star, sky);
-    if (!position) {
-      result.innerHTML = `<p>${esc(choose('锚点高度/方位不可用：请检查星空表单的日期、经纬度及本地计算模块。', 'Anchor altitude/azimuth is unavailable: check the sky form’s date, coordinates and local calculation module.'))}</p>`;
-      return;
-    }
-    const height = clamp(numberValue(byId(documentOrNull(), 'recognition-obstruction-height'), 20), 0, 90);
-    const bearing = clamp(numberValue(byId(documentOrNull(), 'recognition-obstruction-bearing'), 0), -180, 180);
-    const width = clamp(numberValue(byId(documentOrNull(), 'recognition-obstruction-width'), 90), 0, 360);
-    let decision;
-    try {
-      decision = obstructionDecision({ altitude: position.altitude, azimuth: position.azimuth, height, bearing, width });
-    } catch (_) {
-      result.innerHTML = `<p>${esc(choose('遮挡参数无效，未显示不完整结果。', 'Obstruction parameters are invalid; no partial result is shown.'))}</p>`;
+    if (!position || !decision) {
+      result.innerHTML = `<p>${esc(choose('锚点高度/方位不可用或参数无效：请检查星空表单的日期、经纬度及遮挡输入。', 'Anchor altitude/azimuth is unavailable or the parameters are invalid: check the sky form and obstruction inputs.'))}</p>`;
       return;
     }
     const lang = language();
     result.innerHTML = `<div class="recognition-obstruction-decision is-${decision.status}"><strong>${esc(decision.label[lang])}</strong><p>${esc(decision.explanation[lang])}</p><p><strong>${esc(displayName(item.constellation))}</strong> · ${esc(displayName(item.anchor.star))}<br>${esc(positionText(position))}<br>${esc(choose('障碍', 'Obstacle'))}: ${height.toFixed(1)}° · ${esc(choose('中心方位', 'Centre bearing'))} ${bearing.toFixed(1)}° · ${esc(choose('角宽', 'Angular width'))} ${width.toFixed(1)}°</p><p class="fine-print">${esc(choose('只模拟从地平线到指定角高度的均匀扇区；不是地形/建筑勘测，也不判断天气或月光。', 'Only a uniform sector from the horizon to the stated angular height is modelled; this is not a terrain/building survey and does not assess weather or moonlight.'))}</p></div>`;
+  }
+
+  function renderObstructionDiagram(context) {
+    const container = byId(documentOrNull(), 'recognition-obstruction-diagram');
+    if (!container) return;
+    const { item, position, height, bearing, width, decision } = context;
+    if (!item || !position || !decision) {
+      container.innerHTML = `<p class="empty-state">${esc(choose('设置有效锚点后显示遮挡示意。', 'Set a valid anchor to show the obstruction schematic.'))}</p>`;
+      return;
+    }
+    const centre = wrap(bearing);
+    const effectiveWidth = decision.width;
+    const top = 88 - height / 90 * 80;
+    const rectangles = obstructionRectangles(centre, effectiveWidth).map(([start, end], index) => {
+      const x = start; const w = Math.max(.2, end - start);
+      return `<g><rect x="${x.toFixed(2)}" y="${top.toFixed(2)}" width="${w.toFixed(2)}" height="${(88 - top).toFixed(2)}" fill="rgba(231,164,164,.2)" stroke="#e7a4a4" stroke-width=".8" data-obstruction-drag="move"/><rect x="${x.toFixed(2)}" y="${top.toFixed(2)}" width="${w.toFixed(2)}" height="${(88 - top).toFixed(2)}" fill="transparent" data-obstruction-drag="move"><title>${esc(choose('拖动移动障碍扇区', 'Drag to move the obstruction sector'))}</title></rect>${index === 0 ? `<line x1="${centre.toFixed(2)}" y1="${top.toFixed(2)}" x2="${centre.toFixed(2)}" y2="88" stroke="#f4d9a6" stroke-width=".7" stroke-dasharray="2 3" pointer-events="none"/>` : ''}</g>`;
+    }).join('');
+    const start = wrap(centre - effectiveWidth / 2);
+    const end = wrap(centre + effectiveWidth / 2);
+    const targetY = position.altitude >= 0 ? 88 - clamp(position.altitude, 0, 90) / 90 * 80 : 94;
+    const targetX = wrap(position.azimuth);
+    const slider = (mode, x, y, label, min, max, value) => `<g data-obstruction-drag="${mode}" role="slider" tabindex="0" focusable="true" aria-label="${esc(label)}" aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${Number(value).toFixed(1)}"><circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="5.5" fill="#f4d9a6" stroke="#0b1220" stroke-width="1.5"/><title>${esc(label)}</title></g>`;
+    container.innerHTML = `<svg class="recognition-obstruction-svg" viewBox="0 0 360 108" role="group" aria-label="${esc(choose('可拖动障碍扇区。方向键调整中心、宽度或高度。', 'Draggable obstruction sector. Use arrow keys to adjust centre, width or height.'))}"><title>${esc(choose('障碍高度与方位示意，不是地形测量', 'Obstruction altitude and bearing schematic, not a terrain survey'))}</title><rect width="360" height="108" fill="#0b1220"/>${[0, 30, 60, 90].map(altitude => { const y = 88 - altitude / 90 * 80; return `<line x1="0" y1="${y}" x2="360" y2="${y}" stroke="rgba(185,173,232,.16)" stroke-width=".6"/><text x="4" y="${y - 3}" fill="#8f9bb0" font-size="7">${altitude}°</text>`; }).join('')}${[0, 90, 180, 270, 360].map(azimuth => `<line x1="${azimuth}" y1="8" x2="${azimuth}" y2="88" stroke="rgba(185,173,232,.1)" stroke-width=".6"/><text x="${azimuth === 0 ? 4 : azimuth === 360 ? 356 : azimuth}" y="103" text-anchor="${azimuth === 0 ? 'start' : azimuth === 360 ? 'end' : 'middle'}" fill="#8f9bb0" font-size="7">${azimuth}°</text>`).join('')}${rectangles}${slider('move', centre, Math.min(86, top + 10), choose('中心方位', 'Centre bearing'), -180, 180, bearing)}${slider('start', start, Math.min(86, top + 10), choose('扇区左边界', 'Sector left edge'), 0, 360, effectiveWidth)}${slider('end', end, Math.min(86, top + 10), choose('扇区右边界', 'Sector right edge'), 0, 360, effectiveWidth)}${slider('height', centre, top, choose('障碍高度', 'Obstacle height'), 0, 90, height)}<g pointer-events="none"><circle cx="${targetX.toFixed(2)}" cy="${targetY.toFixed(2)}" r="4.5" fill="#8fd3c7" stroke="#0b1220" stroke-width="1.4"/><path d="M${targetX.toFixed(2)} ${(targetY - 8).toFixed(2)}l-3 5h6z" fill="#8fd3c7"/><text x="${Math.min(350, targetX + 7).toFixed(2)}" y="${Math.max(12, targetY - 7).toFixed(2)}" fill="#bff0e7" font-size="7">${esc(choose('目标', 'Target'))}</text></g></svg>`;
+  }
+
+  function renderObstruction() {
+    const context = obstructionContext();
+    renderObstructionDiagram(context);
+    renderObstructionResult(context);
+  }
+
+  function setObstructionInputs(height, bearing, width) {
+    const values = { 'recognition-obstruction-height': height, 'recognition-obstruction-bearing': bearing, 'recognition-obstruction-width': width };
+    Object.entries(values).forEach(([id, value]) => { const node = byId(documentOrNull(), id); if (node) node.value = Number(value).toFixed(1); });
+  }
+
+  function obstructionPointerPosition(event) {
+    const scope = event.currentTarget;
+    const svg = scope?.closest?.('svg') || scope?.querySelector?.('svg') || event.target.closest?.('svg');
+    const rect = svg?.getBoundingClientRect();
+    if (!rect || !rect.width || !rect.height) return null;
+    return { x: (event.clientX - rect.left) / rect.width * 360, y: (event.clientY - rect.top) / rect.height * 108 };
+  }
+
+  function beginObstructionDrag(event) {
+    const handle = event.target.closest?.('[data-obstruction-drag]');
+    if (!handle || event.isPrimary === false || event.button !== 0) return;
+    const context = obstructionContext();
+    const point = obstructionPointerPosition(event);
+    if (!context.decision || !point) return;
+    event.preventDefault();
+    const capture = event.currentTarget;
+    state.obstructionDrag = {
+      mode: handle.dataset.obstructionDrag,
+      pointerId: event.pointerId,
+      height: context.height,
+      bearing: context.bearing,
+      width: context.width,
+      bearingOffset: wrap(point.x - wrap(context.bearing)),
+      pointerHeight: (88 - point.y) / 80 * 90,
+      capture
+    };
+    try { capture.setPointerCapture?.(event.pointerId); } catch (_) {}
+    try { handle.focus({ preventScroll: true }); } catch (_) { handle.focus(); }
+  }
+
+  function moveObstructionDrag(event) {
+    const drag = state.obstructionDrag;
+    const point = obstructionPointerPosition(event);
+    if (!drag || !point || drag.pointerId !== event.pointerId) return;
+    event.preventDefault();
+    let { height, bearing, width } = drag;
+    if (drag.mode === 'move') bearing = wrap(point.x - drag.bearingOffset + 180) - 180;
+    else if (drag.mode === 'start' || drag.mode === 'end') width = Math.abs(wrap(point.x - wrap(bearing) + 180) - 180) * 2;
+    else if (drag.mode === 'height') height = drag.height + (88 - point.y) / 80 * 90 - drag.pointerHeight;
+    setObstructionInputs(clamp(height, 0, 90), clamp(bearing, -180, 180), clamp(width, 0, 360));
+    renderObstruction();
+  }
+
+  function endObstructionDrag(event) {
+    const drag = state.obstructionDrag;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    state.obstructionDrag = null;
+    try { if (drag.capture?.hasPointerCapture?.(event.pointerId)) drag.capture.releasePointerCapture(event.pointerId); } catch (_) {}
+  }
+
+  function adjustObstructionKeyboard(event) {
+    const handle = event.target.closest?.('[data-obstruction-drag]');
+    if (!handle || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    const context = obstructionContext();
+    if (!context.decision) return;
+    event.preventDefault();
+    const step = event.shiftKey ? 10 : 1;
+    const direction = event.key === 'ArrowRight' || event.key === 'ArrowUp' ? 1 : -1;
+    let { height, bearing, width } = context;
+    if (handle.dataset.obstructionDrag === 'move') bearing = wrap(bearing + direction * step + 180) - 180;
+    else if (handle.dataset.obstructionDrag === 'start' || handle.dataset.obstructionDrag === 'end') width = clamp(width + direction * step * 2, 0, 360);
+    else height = clamp(height + direction * step, 0, 90);
+    setObstructionInputs(height, bearing, width);
+    renderObstruction();
+    byId(documentOrNull(), 'recognition-obstruction-diagram')?.querySelector(`[role="slider"][data-obstruction-drag="${handle.dataset.obstructionDrag}"]`)?.focus?.({ preventScroll: true });
+  }
+
+  function comparisonRecords() {
+    return COMPARISONS.map(pattern => {
+      const constellation = constellations().find(item => item.id === pattern.id);
+      if (!constellation) return null;
+      const diagram = normalizedDiagram(constellation);
+      const groups = pattern.groups.map((group, index) => ({
+        ...group,
+        color: COMPARISON_COLORS[index % COMPARISON_COLORS.length],
+        points: group.points.filter(id => diagram.byId.has(id)),
+        lines: group.lines.filter(pair => diagram.byId.has(pair[0]) && diagram.byId.has(pair[1]))
+      })).filter(group => group.points.length);
+      return { pattern, constellation, diagram, groups };
+    }).filter(record => record && record.diagram.points.length >= 2 && record.groups.length);
+  }
+
+  function comparisonSVG(record, groups, intro, label) {
+    const lines = groups.map(group => group.lines.map(pair => {
+      const a = record.diagram.byId.get(pair[0]);
+      const b = record.diagram.byId.get(pair[1]);
+      return `<line pathLength="1" data-comparison-group="${esc(group.en)}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${group.color}" stroke-width="1.35"/>`;
+    }).join('')).join('');
+    const points = record.diagram.points.map((point, index) => {
+      const labelText = pointLabel(index);
+      return `<g><circle cx="${point.x}" cy="${point.y}" r="1.9" fill="#fff0d7"/><text x="${point.x + 2.4}" y="${point.y - 2.2}" fill="#8f9bb0" font-size="4.2">${labelText}</text><title>${esc(guessPointName(point, index))}</title></g>`;
+    }).join('');
+    return `<svg class="recognition-comparison-svg${intro ? ' is-intro' : ''}" viewBox="-6 -6 112 69" role="img" aria-label="${esc(label)}"><title>${esc(label)}</title><g class="recognition-comparison-groups">${lines}</g><g class="recognition-comparison-points">${points}</g></svg>`;
+  }
+
+  function comparisonCard(record, groups, title, caption, intro) {
+    const legend = groups.map(group => `<span><i style="border-color:${group.color}"></i>${esc(language() === 'en' ? group.en : group.zh)} · ${group.lines.length}</span>`).join('');
+    return `<figure class="recognition-comparison-card"><h5>${esc(title)}</h5>${comparisonSVG(record, groups, intro, title)}<div class="recognition-comparison-legend">${legend}</div><figcaption>${esc(caption)}</figcaption></figure>`;
+  }
+
+  function renderComparison() {
+    const doc = documentOrNull();
+    const select = byId(doc, 'recognition-comparison-select');
+    const container = byId(doc, 'recognition-comparison-diagrams');
+    const note = byId(doc, 'recognition-comparison-note');
+    const records = comparisonRecords();
+    if (select) {
+      if (select.value && records.some(record => record.pattern.id === select.value)) state.comparisonId = select.value;
+      const signature = `${language()}|${records.map(item => item.pattern.id).join('|')}`;
+      if (state.comparisonOptionsKey !== signature || !select.options.length) {
+        state.comparisonOptionsKey = signature;
+        select.replaceChildren();
+        records.forEach(record => {
+          const option = doc.createElement('option');
+          option.value = record.pattern.id;
+          option.textContent = displayName(record.constellation);
+          select.append(option);
+        });
+      }
+      if (!records.some(record => record.pattern.id === state.comparisonId)) state.comparisonId = records[0]?.pattern.id || '';
+      select.value = state.comparisonId;
+      select.disabled = !records.length;
+    }
+    if (!container) return;
+    const record = records.find(item => item.pattern.id === state.comparisonId) || records[0];
+    if (!record) {
+      state.comparisonId = '';
+      container.innerHTML = `<div class="empty-state">${esc(choose('当前数据没有可用的中西星官对照图。', 'No Western–Chinese comparison diagram is available in the current data.'))}</div>`;
+      if (note) note.textContent = '';
+      return;
+    }
+    state.comparisonId = record.pattern.id;
+    const introKey = `${language()}|${record.pattern.id}`;
+    const intro = state.comparisonIntroKey !== introKey;
+    state.comparisonIntroKey = introKey;
+    const western = [{ zh: '现代星座认星线', en: 'Modern constellation lines', color: COMPARISON_COLORS[0], lines: record.diagram.lines, points: record.diagram.points.map(point => point.id) }];
+    container.innerHTML = `${comparisonCard(record, western, choose('西方星座常见认星线', 'Western constellation teaching lines'), choose('用连续轮廓帮助辨认整个星座。', 'A continuous outline helps recognise the whole constellation.'), intro)}${comparisonCard(record, record.groups, choose('中国星官常见教学分组', 'Chinese asterism teaching groups'), choose('颜色区分星官；数字为连线数量，单星组也保留。', 'Colours distinguish asterisms; numbers count lines, and single-star groups remain visible.'), intro)}`;
+    if (note) note.textContent = `${choose('两侧星点完全相同，只改变分组与叙事边界；连线是常见教学辅助，不对应唯一历史星官界线。', 'Both sides use exactly the same points; only the grouping and narrative boundary change. These are common teaching lines, not a unique historical asterism scheme.')} ${language() === 'en' ? record.pattern.noteEn : record.pattern.noteZh}`;
   }
 
   function guessCandidates() {
@@ -452,6 +708,7 @@
     state.checked = false;
     state.revealed = false;
     state.score = null;
+    state.animateGuessEdge = null;
   }
 
   function ensureGuess() {
@@ -482,19 +739,32 @@
     }
     const { diagram } = item;
     const pointIndex = new Map(diagram.points.map((point, index) => [point.id, index]));
+    const feedback = state.checked ? compareGuessedLines(diagram.lines, [...state.guessedEdges.values()]) : { matched: [], extra: [], missed: [] };
+    const keySet = pairs => new Set(pairs.map(pair => edgeKey(pair[0], pair[1])));
+    const matchedKeys = keySet(feedback.matched);
+    const extraKeys = keySet(feedback.extra);
+    const missedKeys = keySet(feedback.missed);
+    const pointsFor = pairs => new Set(pairs.flat());
+    const hitPoints = pointsFor(feedback.matched);
+    const missedPoints = new Set([...pointsFor(feedback.extra), ...pointsFor(feedback.missed)]);
+    const animateKey = state.animateGuessEdge;
+    state.animateGuessEdge = null;
     const line = (pair, className, key) => {
       const a = diagram.byId.get(pair[0]);
       const b = diagram.byId.get(pair[1]);
       const answer = className === 'recognition-guess-answer-edge';
-      return `<line class="${className}" data-guess-edge="${esc(key)}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${answer ? '#8fd3c7' : '#f4d9a6'}" stroke-width="1.1"${answer ? ' stroke-dasharray="2.5 1.5"' : ''}/>`;
+      const status = answer ? (missedKeys.has(key) ? 'is-missed' : 'is-matched') : (matchedKeys.has(key) ? 'is-matched' : extraKeys.has(key) ? 'is-extra' : '');
+      const animated = !answer && animateKey === key ? ' is-new' : '';
+      return `<line class="${className} ${status}${animated}" data-guess-edge="${esc(key)}" pathLength="1" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${answer ? '#8fd3c7' : '#f4d9a6'}" stroke-width="1.1"${answer ? ' stroke-dasharray="2.5 1.5"' : ''}/>`;
     };
     const guessed = [...state.guessedEdges.values()].map(pair => line(pair, 'recognition-guess-edge', edgeKey(pair[0], pair[1]))).join('');
-    const answers = state.revealed ? diagram.lines.map(pair => line(pair, 'recognition-guess-answer-edge', edgeKey(pair[0], pair[1]))).join('') : '';
+    const answers = state.checked ? diagram.lines.map(pair => line(pair, 'recognition-guess-answer-edge', edgeKey(pair[0], pair[1]))).join('') : '';
     const points = diagram.points.map((point, index) => {
       const label = pointLabel(index);
       const selected = state.pendingPoint === point.id;
       const title = state.revealed ? guessPointName(point, index) : `${choose('星点', 'Point')} ${label}`;
-      return `<g class="recognition-guess-point" data-guess-point="${esc(point.id)}" role="button" tabindex="0" focusable="true" aria-label="${esc(`${choose('星点', 'Point')} ${label}`)}" aria-pressed="${selected}"><title>${esc(title)}</title><circle class="recognition-guess-focus" cx="${point.x}" cy="${point.y}" r="6.5" fill="none" stroke="#f4d9a6" stroke-width="1.2" opacity="${selected ? 1 : 0}"/><circle class="recognition-guess-hit" cx="${point.x}" cy="${point.y}" r="5" fill="transparent"/><circle class="recognition-guess-visible" cx="${point.x}" cy="${point.y}" r="2.4" fill="#fff0d7"/></g>`;
+      const pointStatus = missedPoints.has(point.id) ? 'is-missed' : hitPoints.has(point.id) ? 'is-hit' : '';
+      return `<g class="recognition-guess-point" data-guess-point="${esc(point.id)}" role="button" tabindex="0" focusable="true" aria-label="${esc(`${choose('星点', 'Point')} ${label}`)}" aria-pressed="${selected}"><title>${esc(title)}</title><circle class="recognition-guess-focus" cx="${point.x}" cy="${point.y}" r="6.5" fill="none" stroke="#f4d9a6" stroke-width="1.2" opacity="${selected ? 1 : 0}"/><circle class="recognition-guess-hit" cx="${point.x}" cy="${point.y}" r="5" fill="transparent"/><circle class="recognition-guess-visible ${pointStatus}" cx="${point.x}" cy="${point.y}" r="2.4" fill="#fff0d7"/></g>`;
     }).join('');
     container.innerHTML = `<svg class="recognition-guess-svg" viewBox="-8 -8 116 73" role="group" aria-label="${esc(choose('无标签星点连线猜测图。点击或按回车/空格选择两点。仅为形态示意，不是精确天球投影。', 'Unlabelled point-line guessing diagram. Select two points by click or Enter/Space. Schematic shape only, not an accurate sky projection.'))}"><title>${esc(choose('认星连线练习 · 示意', 'Constellation-line practice · schematic'))}</title><g class="recognition-guess-answer-lines">${answers}</g><g class="recognition-guess-lines">${guessed}</g><g class="recognition-guess-points">${points}</g></svg>`;
   }
@@ -536,22 +806,27 @@
       } else {
         const score = state.score;
         const scoreText = state.checked && score
-          ? `<p><strong>${esc(choose('匹配', 'Matched'))} ${score.matched}/${score.expectedCount}</strong> · ${esc(choose('猜边数', 'Guessed'))} ${score.guessedCount} · ${esc(choose('精确率', 'Precision'))} ${Math.round(score.precision * 100)}% · ${esc(choose('召回率', 'Recall'))} ${Math.round(score.recall * 100)}%</p>`
+          ? `<p class="recognition-guess-score-summary"><strong>${esc(choose('匹配', 'Matched'))} ${score.matched}/${score.expectedCount}</strong> · ${esc(choose('猜边数', 'Guessed'))} ${score.guessedCount} · ${esc(choose('精确率', 'Precision'))} ${Math.round(score.precision * 100)}% · ${esc(choose('召回率', 'Recall'))} ${Math.round(score.recall * 100)}%</p>`
           : '';
         const reveal = state.checked && !state.revealed
-          ? `<button type="button" data-guess-reveal>${esc(choose('核对后显示答案', 'Reveal answer after checking'))}</button>`
+          ? `<button type="button" data-guess-reveal>${esc(choose('显示星点名称', 'Reveal point names'))}</button>`
           : '';
+        const feedback = state.checked ? compareGuessedLines(item.diagram.lines, [...state.guessedEdges.values()]) : { matched: [], extra: [], missed: [] };
+        const pointIndex = new Map(item.diagram.points.map((point, i) => [point.id, i]));
+        const pairText = pair => `${pointLabel(pointIndex.get(pair[0]))}—${pointLabel(pointIndex.get(pair[1]))}`;
+        const feedbackList = pairs => pairs.length ? `<ul>${pairs.map(pair => `<li>${esc(pairText(pair))}</li>`).join('')}</ul>` : `<p>${esc(choose('无', 'None'))}</p>`;
+        const legend = state.checked ? `<div class="recognition-guess-legend" aria-label="${esc(choose('猜线反馈图例', 'Guess feedback legend'))}"><span><i></i>${esc(choose('命中', 'Matched'))}</span><span><i class="is-extra"></i>${esc(choose('多连', 'Extra'))}</span><span><i class="is-missed"></i>${esc(choose('漏连', 'Missed'))}</span></div>` : '';
+        const feedbackCards = state.checked ? `<div class="recognition-guess-feedback"><article><h5>${esc(choose('命中连线', 'Matched edges'))} · ${feedback.matched.length}</h5>${feedbackList(feedback.matched)}</article><article><h5>${esc(choose('多连连线', 'Extra edges'))} · ${feedback.extra.length}</h5>${feedbackList(feedback.extra)}</article><article><h5>${esc(choose('漏连连线', 'Missed edges'))} · ${feedback.missed.length}</h5>${feedbackList(feedback.missed)}</article></div>` : '';
         let answer = '';
         if (state.revealed) {
-          const index = new Map(item.diagram.points.map((point, i) => [point.id, i]));
           const pairs = item.diagram.lines.map(pair => {
             const a = item.diagram.byId.get(pair[0]);
             const b = item.diagram.byId.get(pair[1]);
-            return `<li>${pointLabel(index.get(pair[0]))} (${esc(guessPointName(a, index.get(pair[0])))}) — ${pointLabel(index.get(pair[1]))} (${esc(guessPointName(b, index.get(pair[1])))})</li>`;
+            return `<li>${pointLabel(pointIndex.get(pair[0]))} (${esc(guessPointName(a, pointIndex.get(pair[0])))}) — ${pointLabel(pointIndex.get(pair[1]))} (${esc(guessPointName(b, pointIndex.get(pair[1])))})</li>`;
           }).join('');
-          answer = `<h4>${esc(displayName(item.constellation))}</h4><p>${esc(choose('答案连线以虚线显示；星点仍无视觉名称标注。', 'Answer edges are dashed; points remain visually unlabelled.'))}</p><ul>${pairs}</ul>`;
+          answer = `<h4>${esc(displayName(item.constellation))}</h4><p>${esc(choose('虚线为答案连线；以下列表显示星点名称。', 'Dashed lines are answer edges; the list below reveals point names.'))}</p><ul>${pairs}</ul>`;
         }
-        result.innerHTML = `<div class="recognition-guess-score">${scoreText}${reveal}${answer}</div>`;
+        result.innerHTML = `<div class="recognition-guess-score">${scoreText}${reveal}</div>${legend}${feedbackCards}${answer}`;
       }
     }
     if (activePoint && item?.diagram.byId.has(activePoint)) focusGuessPoint(activePoint);
@@ -575,9 +850,13 @@
       const pair = [state.pendingPoint, id];
       const key = edgeKey(pair[0], pair[1]);
       if (state.guessedEdges.has(key)) state.guessedEdges.delete(key);
-      else state.guessedEdges.set(key, pair);
+      else {
+        state.guessedEdges.set(key, pair);
+        state.animateGuessEdge = key;
+      }
       state.pendingPoint = null;
       state.checked = false;
+      state.revealed = false;
       state.score = null;
     }
     renderGuess();
@@ -587,7 +866,7 @@
   function checkGuess() {
     const item = currentGuess();
     if (!item) return;
-    if (!state.guessedEdges.size && !state.revealed) {
+    if (!state.guessedEdges.size) {
       state.checked = false;
       state.score = null;
       const result = byId(documentOrNull(), 'recognition-guess-result');
@@ -717,7 +996,7 @@
     container.innerHTML = `<section class="recognition-nav-review"><h4>${esc(choose('导航方法复核', 'Navigation-method review'))} · ${esc(inputs.hemisphere === 'north' ? choose('北半球', 'Northern hemisphere') : choose('南半球', 'Southern hemisphere'))}</h4><p><strong>${esc(confidence)}</strong> · ${esc(choose('目标', 'Target'))}: ${esc(targetText)}</p><p>${esc(navText(result.conclusion, 'conclusion'))}</p><ol>${steps}</ol><h5>${esc(choose('限制与失效条件', 'Limitations and failure conditions'))}</h5><ul>${limitations}<li>${esc(language() === 'en' ? safetyEn : safetyZh)}</li></ul></section>`;
   }
 
-  function listen(node, type, handler) {
+  function listen(node, type, handler, options) {
     if (!node) return;
     let events = state.listenerMap.get(node);
     if (!events) {
@@ -726,7 +1005,7 @@
     }
     if (events.has(type)) return;
     events.add(type);
-    node.addEventListener(type, handler);
+    node.addEventListener(type, handler, options);
   }
 
   function attachListeners() {
@@ -737,6 +1016,12 @@
     listen(byId(doc, 'recognition-hour'), 'input', refresh);
     listen(byId(doc, 'recognition-obstruction-target'), 'change', renderObstruction);
     ['recognition-obstruction-height', 'recognition-obstruction-bearing', 'recognition-obstruction-width'].forEach(id => listen(byId(doc, id), 'input', renderObstruction));
+    const obstructionDiagram = byId(doc, 'recognition-obstruction-diagram');
+    listen(obstructionDiagram, 'pointerdown', beginObstructionDrag, { passive: false });
+    listen(obstructionDiagram, 'pointermove', moveObstructionDrag, { passive: false });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => listen(obstructionDiagram, type, endObstructionDrag));
+    listen(obstructionDiagram, 'keydown', adjustObstructionKeyboard);
+    listen(byId(doc, 'recognition-comparison-select'), 'change', renderComparison);
     listen(byId(doc, 'recognition-guess-check'), 'click', checkGuess);
     listen(byId(doc, 'recognition-guess-reset'), 'click', () => { resetGuessState(); renderGuess(); });
     const choices = byId(doc, 'recognition-guess-choices');
@@ -765,6 +1050,12 @@
       const point = event.target.closest?.('[data-guess-point]');
       if (point) point.querySelector('.recognition-guess-focus')?.setAttribute('opacity', state.pendingPoint === point.dataset.guessPoint ? '1' : '0');
     });
+    const guessResult = byId(doc, 'recognition-guess-result');
+    listen(guessResult, 'click', event => {
+      if (!event.target.closest?.('[data-guess-reveal]')) return;
+      state.revealed = true;
+      renderGuess();
+    });
     listen(byId(doc, 'recognition-review-button'), 'click', reviewNavigation);
     ['recognition-nav-hemisphere', 'recognition-nav-bigdipper', 'recognition-nav-cassiopeia', 'recognition-nav-southerncross', 'recognition-nav-centauri'].forEach(id => listen(byId(doc, id), 'change', renderNavigation));
     const skyForm = byId(doc, 'sky-form');
@@ -775,7 +1066,7 @@
   function statusMessage() {
     const doc = documentOrNull();
     const missing = [];
-    ['recognition-targets', 'recognition-obstruction-result', 'recognition-guess-diagram', 'recognition-guess-choices', 'recognition-guess-result', 'recognition-review-result'].forEach(id => { if (!byId(doc, id)) missing.push(id); });
+    ['recognition-targets', 'recognition-obstruction-diagram', 'recognition-obstruction-result', 'recognition-guess-diagram', 'recognition-guess-choices', 'recognition-guess-result', 'recognition-comparison-select', 'recognition-comparison-diagrams', 'recognition-comparison-note', 'recognition-review-result'].forEach(id => { if (!byId(doc, id)) missing.push(id); });
     if (!constellations().length || !stars().length) return choose('认星数据尚未载入；已保留可用控件，刷新即可重试。', 'Recognition data has not loaded; available controls remain, and refresh can retry.');
     if (!Array.isArray(root.LIZZSTAR_TOOLS?.timeSeasonGuide) || typeof root.LIZZ_ASTRO?.equatorialToHorizontal !== 'function') return choose('本地指南或天文计算模块缺失；季节卡片仍可显示，但近似位置不可用。', 'The local guide or astronomy module is missing; season cards remain, but approximate positions are unavailable.');
     if (typeof root.LIZZ_SKY?.getInput !== 'function') return choose('星空表单输入模块缺失；请在集成时载入 sky-map.js，近似位置暂不可用。', 'The sky-form input module is missing; load sky-map.js during integration to enable approximate positions.');
@@ -792,6 +1083,7 @@
       renderSeason();
       renderObstruction();
       renderGuess();
+      renderComparison();
       renderNavigation();
       const status = byId(doc, 'recognition-status');
       if (status) status.textContent = statusMessage();
@@ -809,7 +1101,7 @@
     return refresh();
   }
 
-  const api = { init, refresh, obstructionDecision, scoreGuessedLines };
+  const api = { init, refresh, obstructionDecision, scoreGuessedLines, compareGuessedLines };
   root.LIZZ_RECOGNITION = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

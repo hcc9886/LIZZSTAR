@@ -49,6 +49,51 @@ function longitudeGap(first, second) {
   return ((second - first + 540) % 360) - 180;
 }
 
+function noaaSolarCrossings(date, latitude, longitude, zoneHours) {
+  const radians = Math.PI / 180;
+  const degrees = 180 / Math.PI;
+  const century = (date.getTime() / 86400000 + 2440587.5 - 2451545) / 36525;
+  const meanLongitude = (280.46646 + century * (36000.76983 + century * .0003032)) % 360;
+  const anomaly = 357.52911 + century * (35999.05029 - .0001537 * century);
+  const eccentricity = .016708634 - century * (.000042037 + .0000001267 * century);
+  const center = Math.sin(anomaly * radians) * (1.914602 - century * (.004817 + .000014 * century))
+    + Math.sin(2 * anomaly * radians) * (.019993 - .000101 * century)
+    + Math.sin(3 * anomaly * radians) * .000289;
+  const omega = 125.04 - 1934.136 * century;
+  const apparentLongitude = meanLongitude + center - .00569 - .00478 * Math.sin(omega * radians);
+  const meanObliquity = 23 + (26 + (21.448 - century * (46.815 + century * (.00059 - century * .001813))) / 60) / 60;
+  const obliquity = meanObliquity + .00256 * Math.cos(omega * radians);
+  const declination = Math.asin(Math.sin(obliquity * radians) * Math.sin(apparentLongitude * radians)) * degrees;
+  const y = Math.tan(obliquity * radians / 2) ** 2;
+  const equationOfTime = 4 * degrees * (y * Math.sin(2 * meanLongitude * radians)
+    - 2 * eccentricity * Math.sin(anomaly * radians)
+    + 4 * eccentricity * y * Math.sin(anomaly * radians) * Math.cos(2 * meanLongitude * radians)
+    - .5 * y * y * Math.sin(4 * meanLongitude * radians)
+    - 1.25 * eccentricity * eccentricity * Math.sin(2 * anomaly * radians));
+  const noon = 720 - 4 * longitude - equationOfTime + zoneHours * 60;
+  const crossings = {};
+  for (const altitude of [-6, -12, -18]) {
+    const cosine = (Math.sin(altitude * radians) - Math.sin(latitude * radians) * Math.sin(declination * radians))
+      / (Math.cos(latitude * radians) * Math.cos(declination * radians));
+    const hourAngle = Math.acos(Math.min(1, Math.max(-1, cosine))) * degrees;
+    crossings[altitude] = { dawn: noon - 4 * hourAngle - zoneHours * 60, dusk: noon + 4 * hourAngle - zoneHours * 60 };
+  }
+  const sunriseCosine = Math.cos(90.833 * radians) / (Math.cos(latitude * radians) * Math.cos(declination * radians))
+    - Math.tan(latitude * radians) * Math.tan(declination * radians);
+  const sunriseAngle = Math.acos(Math.min(1, Math.max(-1, sunriseCosine))) * degrees;
+  crossings.sunrise = { dawn: noon - 4 * sunriseAngle - zoneHours * 60, dusk: noon + 4 * sunriseAngle - zoneHours * 60 };
+  return crossings;
+}
+
+function utcMinutes(value) {
+  const date = new Date(value);
+  return date.getUTCHours() * 60 + date.getUTCMinutes() + date.getUTCSeconds() / 60;
+}
+
+function minuteDifference(first, second) {
+  return ((first - second + 720) % 1440) - 720;
+}
+
 function assertConjunctionEvent(event, startTime, days) {
   const time = Date.parse(event.time);
   assert.ok(Number.isFinite(time));
@@ -75,7 +120,7 @@ function assertConjunctionEvent(event, startTime, days) {
 test('exports new APIs without removing existing APIs', () => {
   assert.equal(typeof ephemeris.conjunctions, 'function');
   assert.equal(typeof ephemeris.sunsetConditions, 'function');
-  ['sunEvents', 'moonPhase', 'moonEvents', 'planets', 'meteorShowers', 'tonightTargets'].forEach(name => {
+  ['sunEvents', 'moonPhase', 'moonEvents', 'planets', 'planet', 'planetSeries', 'jupiterMoons', 'moonLibration', 'meteorShowers', 'tonightTargets'].forEach(name => {
     assert.equal(typeof ephemeris[name], 'function', `${name} export changed`);
   });
   assert.equal(ephemeris.engine.version, '2.1.19');
@@ -294,6 +339,235 @@ test('sunsetConditions rejects illegal coordinates, dates and cloud inputs', () 
   [0, 0.09, 1000.1, NaN, Infinity, '10'].forEach(visibilityKm => {
     assert.throws(() => ephemeris.sunsetConditions(31, 121, START, { ...CLEAR, visibilityKm }));
   });
+});
+
+test('queryTargets filters catalog types, altitude, magnitude and exact-time coordinates', () => {
+  const data = {
+    stars: [{ id: 'test-star', name: '测试恒星', nameEn: 'Test star', ra: 0, dec: 0, magnitude: 0 }],
+    deepSky: [{ id: 'TEST-DS', name: '测试深空', nameEn: 'Test deep sky', ra: 1, dec: 10, magnitude: 4, equipment: '双筒' }],
+    planets: []
+  };
+  const result = ephemeris.queryTargets(data, {
+    latitude: 0, longitude: 0, minimumAltitude: -90, maxMagnitude: 0, targetTypes: 'all', targetLimit: 300
+  }, START);
+  assert.equal(result.query.exactTime, true);
+  assert.deepEqual(result.query.targetTypes, ['stars', 'deep-sky', 'planets', 'moon']);
+  assert.ok(result.targets.some(item => item.type === 'star' && item.id === 'test-star'));
+  assert.ok(result.targets.every(item => item.type !== 'deep-sky'));
+  assert.ok(result.targets.every(item => item.magnitude === null || item.magnitude <= 0));
+  result.targets.forEach(item => {
+    assert.ok(item.altitude >= -90 && item.altitude <= 90);
+    assert.ok(item.azimuth >= 0 && item.azimuth < 360);
+    assert.ok(Number.isFinite(item.altitude) && Number.isFinite(item.azimuth));
+  });
+  const deepSky = ephemeris.queryTargets(data, { latitude: 0, longitude: 0, minimumAltitude: -90, maxMagnitude: 12, targetTypes: 'deep-sky' }, START);
+  assert.equal(deepSky.counts.total, 1);
+  assert.equal(deepSky.targets[0].id, 'TEST-DS');
+  assert.equal(deepSky.targets[0].equipment, '双筒');
+  assert.throws(() => ephemeris.queryTargets(data, { latitude: 0, longitude: 0, targetTypes: 'comet' }, START));
+});
+
+test('compareLatitudes uses the same instant and reports geometric differences', () => {
+  const data = {
+    stars: [{ id: 'test-star', name: '测试恒星', nameEn: 'Test star', ra: 5, dec: 20, magnitude: 1 }],
+    deepSky: []
+  };
+  const settings = { latitude: 0, comparisonLatitude: 40, longitude: 0, minimumAltitude: -90, targetTypes: 'stars', maxMagnitude: 10 };
+  const result = ephemeris.compareLatitudes(data, settings, START);
+  assert.equal(result.first.result.date, result.second.result.date);
+  assert.equal(result.first.result.date, START.toISOString());
+  assert.equal(result.first.result.longitude, result.second.result.longitude);
+  assert.equal(result.comparisons.length, 1);
+  const row = result.comparisons[0];
+  assert.ok(row.first && row.second);
+  assert.ok(Math.abs(row.altitudeDifference - (row.second.altitude - row.first.altitude)) < .002);
+  assert.ok(row.azimuthDifference >= -180 && row.azimuthDifference <= 180);
+  assert.equal(row.visibilityChanged, false);
+  assert.throws(() => ephemeris.compareLatitudes(data, { latitude: 0, longitude: 0 }, START));
+});
+
+test('solar timeline includes all twilight thresholds and activity guidance', () => {
+  const result = ephemeris.sunEvents(SHANGHAI.latitude, SHANGHAI.longitude, START);
+  assert.equal(result.timeline.length, 10);
+  assert.deepEqual(result.missingTimelineEvents, []);
+  assert.deepEqual(result.timeline.map(event => event.id), [
+    'astronomical-dawn', 'nautical-dawn', 'civil-dawn', 'morning-golden-start', 'sunrise',
+    'sunset', 'evening-golden-end', 'civil-dusk', 'nautical-dusk', 'astronomical-dusk'
+  ]);
+  result.timeline.forEach(event => {
+    assert.ok(event.label && event.labelEn && event.activity && event.activityEn);
+    assert.ok(Number.isFinite(Date.parse(event.time)));
+    assert.ok(Number.isFinite(Date.parse(event.localTime)));
+  });
+  const crossings = result.timeline.filter(event => event.id !== 'sunrise' && event.id !== 'sunset');
+  assert.deepEqual(crossings.map(event => event.targetAltitude), [-18, -12, -6, -4, -4, -6, -12, -18]);
+  assert.ok(result.nauticalTwilight.dawn.start && result.nauticalTwilight.dusk.end);
+  assert.ok(result.astronomicalTwilight.dawn.start && result.astronomicalTwilight.dusk.end);
+});
+
+test('NOAA reference cross-check keeps sunrise and twilight within two minutes', () => {
+  const reference = noaaSolarCrossings(START, SHANGHAI.latitude, SHANGHAI.longitude, 8);
+  const result = ephemeris.sunEvents(SHANGHAI.latitude, SHANGHAI.longitude, START);
+  const event = id => result.timeline.find(item => item.id === id);
+  const differences = [
+    ['sunrise', 'sunrise', 'dawn'], ['sunset', 'sunrise', 'dusk'],
+    ['civil-dawn', -6, 'dawn'], ['civil-dusk', -6, 'dusk'],
+    ['nautical-dawn', -12, 'dawn'], ['nautical-dusk', -12, 'dusk'],
+    ['astronomical-dawn', -18, 'dawn'], ['astronomical-dusk', -18, 'dusk']
+  ];
+  differences.forEach(([id, threshold, period]) => {
+    const seconds = Math.abs(minuteDifference(utcMinutes(event(id).time), reference[threshold][period]) * 60);
+    assert.ok(seconds <= 120, `${id} differs from NOAA reference by ${seconds.toFixed(1)} seconds`);
+  });
+});
+
+test('planet snapshots include seven observable planets and apparent diameters', () => {
+  const result = ephemeris.planets(SHANGHAI.latitude, SHANGHAI.longitude, START);
+  assert.deepEqual(result.planets.map(planet => planet.id), ['mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune']);
+  result.planets.forEach(planet => {
+    assert.ok(Number.isFinite(planet.apparentDiameterArcsec) && planet.apparentDiameterArcsec > 0);
+    assert.ok(Number.isFinite(planet.phaseFraction) && planet.phaseFraction >= 0 && planet.phaseFraction <= 1);
+    assert.ok(planet.visibility.label && planet.visibility.labelEn);
+  });
+});
+
+test('single-planet snapshots match the aggregate API and include Pluto', () => {
+  const aggregate = ephemeris.planets(SHANGHAI.latitude, SHANGHAI.longitude, START);
+  aggregate.planets.forEach(expected => {
+    const result = ephemeris.planet(expected.id, SHANGHAI.latitude, SHANGHAI.longitude, START);
+    assert.equal(result.date, START.toISOString());
+    assert.equal(result.latitude, SHANGHAI.latitude);
+    assert.equal(result.longitude, SHANGHAI.longitude);
+    assert.deepEqual(result.planet, expected);
+    assertFiniteNumbers(result);
+    assertBilingualExplanations(result);
+  });
+  const saturn = ephemeris.planet('saturn', SHANGHAI.latitude, SHANGHAI.longitude, START).planet;
+  assert.ok(Number.isFinite(saturn.ringTiltDeg) && Math.abs(saturn.ringTiltDeg) <= 90);
+  assert.equal(ephemeris.planet('mars', SHANGHAI.latitude, SHANGHAI.longitude, START).planet.ringTiltDeg, undefined);
+  const pluto = ephemeris.planet('pluto', SHANGHAI.latitude, SHANGHAI.longitude, START);
+  assert.equal(pluto.planet.id, 'pluto');
+  assert.equal(pluto.planet.nameEn, 'Pluto');
+  assert.ok(pluto.planet.apparentDiameterArcsec > 0);
+  assertFiniteNumbers(pluto);
+});
+
+test('single-planet API rejects unsupported bodies and invalid inputs', () => {
+  ['earth', 'ceres', 'eris', 'moon', 'sun', 'unknown', '', null].forEach(id => {
+    assert.throws(() => ephemeris.planet(id, SHANGHAI.latitude, SHANGHAI.longitude, START));
+  });
+  assert.throws(() => ephemeris.planet('venus', 91, SHANGHAI.longitude, START));
+  assert.throws(() => ephemeris.planet('venus', SHANGHAI.latitude, 181, START));
+  assert.throws(() => ephemeris.planet('venus', SHANGHAI.latitude, SHANGHAI.longitude, 'not-a-date'));
+});
+
+test('planetSeries samples fixed offsets, extrema and conservative limits', () => {
+  const result = ephemeris.planetSeries('venus', SHANGHAI.latitude, SHANGHAI.longitude, START);
+  assert.deepEqual(result.query, { startOffsetDays: -180, endOffsetDays: 180, stepDays: 1, sampleCount: 361 });
+  assert.equal(result.samples.length, 361);
+  assert.equal(result.samples[0].offsetDays, -180);
+  assert.equal(result.samples.at(-1).offsetDays, 180);
+  assert.equal(Date.parse(result.samples[0].time), START.getTime() - 180 * DAY);
+  assert.equal(Date.parse(result.samples.at(-1).time), START.getTime() + 180 * DAY);
+  result.samples.forEach((sample, index) => {
+    assert.equal(sample.id, 'venus');
+    assert.equal(sample.offsetDays, index - 180);
+    assert.ok(Number.isFinite(sample.altitude) && sample.altitude >= -90 && sample.altitude <= 90);
+    assert.ok(sample.phaseFraction >= 0 && sample.phaseFraction <= 1);
+    assert.ok(sample.apparentDiameterArcsec > 0);
+  });
+  for (const field of ['altitude', 'phaseFraction', 'apparentDiameterArcsec']) {
+    const values = result.samples.map(sample => sample[field]);
+    assert.equal(result.extrema[field].maximum[field], Math.max(...values));
+    assert.equal(result.extrema[field].minimum[field], Math.min(...values));
+  }
+  assertBilingualExplanations(result);
+  assertFiniteNumbers(result);
+
+  const custom = ephemeris.planetSeries('mars', SHANGHAI.latitude, SHANGHAI.longitude, START.toISOString(), { startOffsetDays: -1, endOffsetDays: 1, stepDays: .5 });
+  assert.deepEqual(custom.query, { startOffsetDays: -1, endOffsetDays: 1, stepDays: .5, sampleCount: 5 });
+  assert.deepEqual(custom.samples.map(sample => sample.offsetDays), [-1, -.5, 0, .5, 1]);
+});
+
+test('planetSeries rejects malformed options without silently clipping samples', () => {
+  [null, [], 'options'].forEach(options => assert.throws(() => ephemeris.planetSeries('mars', 31, 121, START, options)));
+  [
+    { startOffsetDays: 2, endOffsetDays: 1 },
+    { startOffsetDays: NaN },
+    { endOffsetDays: Infinity },
+    { stepDays: 0 },
+    { stepDays: -1 },
+    { stepDays: 31 },
+    { stepDays: '1' },
+    { startOffsetDays: 0, endOffsetDays: 1001 }
+  ].forEach(options => assert.throws(() => ephemeris.planetSeries('mars', 31, 121, START, options)));
+  assert.throws(() => ephemeris.planetSeries('earth', 31, 121, START));
+});
+
+test('Jupiter moon projection returns four finite relative positions and depth sides', () => {
+  const result = ephemeris.jupiterMoons(SHANGHAI.latitude, SHANGHAI.longitude, START);
+  assert.deepEqual(result.moons.map(moon => moon.id), ['io', 'europa', 'ganymede', 'callisto']);
+  assert.equal(result.jupiter.id, 'jupiter');
+  assert.deepEqual(result.orientation, { eastRight: true, northUp: true, basis: 'J2000 赤道天球切平面 / J2000 equatorial sky-plane tangent basis' });
+  result.moons.forEach(moon => {
+    assert.ok(moon.name && moon.nameEn && moon.color);
+    assert.ok(moon.periodDays > 0);
+    assert.ok(Number.isFinite(moon.xArcsec) && Number.isFinite(moon.yArcsec));
+    assert.ok(Number.isFinite(moon.separationArcsec) && moon.separationArcsec >= 0);
+    assert.ok(Number.isFinite(moon.depthAu));
+    assert.equal(moon.nearSide, moon.depthAu < 0);
+    assert.ok(Math.abs(moon.separationArcsec - Math.hypot(moon.xArcsec, moon.yArcsec)) < .002);
+  });
+  assert.deepEqual(result, ephemeris.jupiterMoons(SHANGHAI.latitude, SHANGHAI.longitude, START));
+  assertBilingualExplanations(result);
+  assertFiniteNumbers(result);
+  assert.throws(() => ephemeris.jupiterMoons(91, 121, START));
+  assert.throws(() => ephemeris.jupiterMoons(31, 121, null));
+});
+
+test('moonLibration reports finite optical libration, distance and diameter', () => {
+  const result = ephemeris.moonLibration(START);
+  assert.equal(result.date, START.toISOString());
+  assert.equal(result.latitude, null);
+  assert.equal(result.longitude, null);
+  assert.ok(Number.isFinite(result.opticalLibration.eastLongitudeDeg) && Math.abs(result.opticalLibration.eastLongitudeDeg) <= 15);
+  assert.ok(Number.isFinite(result.opticalLibration.northLatitudeDeg) && Math.abs(result.opticalLibration.northLatitudeDeg) <= 15);
+  assert.ok(result.distanceKm > 350000 && result.distanceKm < 410000);
+  assert.ok(result.apparentDiameterArcsec > 1700 && result.apparentDiameterArcsec < 2100);
+  assertBilingualExplanations(result);
+  assertFiniteNumbers(result);
+  assert.throws(() => ephemeris.moonLibration('not-a-date'));
+});
+
+test('tonight planet rows retain phase, diameter and Saturn ring tilt', () => {
+  const result = ephemeris.tonightTargets({ stars: [], deepSky: [] }, {
+    latitude: SHANGHAI.latitude, longitude: SHANGHAI.longitude, minimumAltitude: -90,
+    targetTypes: 'planets', maxMagnitude: 30, targetLimit: 20
+  }, START);
+  assert.ok(result.planets.length > 0);
+  result.planets.forEach(planet => {
+    assert.ok(Number.isFinite(planet.phaseFraction));
+    assert.ok(Number.isFinite(planet.phaseAngleDeg));
+    assert.ok(Number.isFinite(planet.apparentDiameterArcsec));
+  });
+  const saturn = result.planets.find(planet => planet.id === 'saturn');
+  assert.ok(saturn);
+  assert.ok(Number.isFinite(saturn.ringTiltDeg));
+});
+
+test('tonightTargets honors moon-only and zero magnitude filters', () => {
+  const data = { stars: [{ id: 'test-star', name: '测试恒星', nameEn: 'Test star', ra: 0, dec: 0, magnitude: 0 }], deepSky: [] };
+  const result = ephemeris.tonightTargets(data, {
+    latitude: SHANGHAI.latitude, longitude: SHANGHAI.longitude, minimumAltitude: -90,
+    targetTypes: 'moon', maxMagnitude: 0, targetLimit: 3
+  }, START);
+  assert.deepEqual(result.query.targetTypes, ['moon']);
+  assert.equal(result.query.maxMagnitude, 0);
+  assert.deepEqual(result.brightStars, []);
+  assert.deepEqual(result.deepSky, []);
+  assert.deepEqual(result.planets, []);
+  assert.ok(result.moonTargets.length <= 1);
+  assertFiniteNumbers(result);
 });
 
 test('new APIs are deterministic and do not mutate frozen inputs', () => {

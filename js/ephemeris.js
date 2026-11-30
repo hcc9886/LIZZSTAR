@@ -18,9 +18,10 @@
   const ENGINE_VERSION = '2.1.19';
   const DAY = 86400000;
   const DEG = Math.PI / 180;
+  const RAD = 180 / Math.PI;
   const LIMIT_COMMON = [
-    '几何与标准大气折射估算；未建模地形、建筑、天气、云量、光害、视力及观测者身高。',
-    '不可用于导航、导弹或望远镜自动指向；实际观测请以当地权威预报和现场条件为准。'
+    '几何与标准大气折射估算；未建模地形、建筑、天气、云量、光害、视力及观测者身高。 / Geometric and standard-refraction estimates; terrain, buildings, weather, cloud, skyglow, eyesight and observer height are not modelled.',
+    '不可用于导航、导弹或望远镜自动指向；实际观测请以当地权威预报和现场条件为准。 / Not for navigation, missiles or automated telescope pointing; use authoritative local forecasts and field conditions for actual observing.'
   ];
 
   const normalize = (value, cycle = 360) => ((value % cycle) + cycle) % cycle;
@@ -121,12 +122,42 @@
     const sunsetDate = find(-1, null);
     const goldenRiseDate = find(1, -4);
     const goldenSetDate = find(-1, -4);
-    const blueRiseDate = find(1, -4);
-    const blueSetDate = find(-1, -4);
     const civilDawnDate = find(1, -6);
     const civilDuskDate = find(-1, -6);
+    const nauticalDawnDate = find(1, -12);
+    const nauticalDuskDate = find(-1, -12);
+    const astronomicalDawnDate = find(1, -18);
+    const astronomicalDuskDate = find(-1, -18);
     const sunrise = sunriseDate ? riseSetObject(AE.Body.Sun, observer, sunriseDate) : null;
     const sunset = sunsetDate ? riseSetObject(AE.Body.Sun, observer, sunsetDate) : null;
+    const crossing = (id, label, labelEn, targetAltitude, eventDate, activity, activityEn) => eventDate
+      ? { id, label, labelEn, targetAltitude, ...altitudeObject(AE.Body.Sun, observer, eventDate, targetAltitude), activity, activityEn }
+      : null;
+    const markers = [
+      crossing('astronomical-dawn', '天文晨光始', 'Astronomical dawn begins', -18, astronomicalDawnDate,
+        '天空刚开始变亮；最暗深空目标接近极限，普通晨拍仍偏暗。', 'The sky starts brightening; the faintest deep-sky targets are near their limit and ordinary dawn imaging is still dark.'),
+      crossing('nautical-dawn', '航海晨光始', 'Nautical dawn begins', -12, nauticalDawnDate,
+        '多数亮星仍清楚，东方地平线可辨；可准备器材与构图。', 'Most bright stars remain clear and the eastern horizon emerges; prepare equipment and composition.'),
+      crossing('civil-dawn', '民用晨光始', 'Civil dawn begins', -6, civilDawnDate,
+        '亮行星与主要星座仍易读，适合收尾和弱光地景。', 'Bright planets and major constellations remain readable; useful for closing out and dim foregrounds.'),
+      crossing('morning-golden-start', '蓝调结束 · 黄金晨光开始', 'Blue hour ends · golden morning begins', -4, goldenRiseDate,
+        '地平线暖光开始占优势；先检查直射光与器材安全，再准备地景曝光。', 'Warm horizon light begins to dominate; check direct light and equipment safety before preparing foreground exposures.'),
+      crossing('sunrise', '日出', 'Sunrise', null, sunriseDate,
+        '光线快速变化；开始日间拍摄前确认视野中没有太阳直射光路。', 'Light changes quickly; before daytime imaging, ensure no direct solar beam enters the optical path.'),
+      crossing('sunset', '日落', 'Sunset', null, sunsetDate,
+        '黄金时段起点；暖光适合地景，勿用裸眼或未滤光光学设备看太阳。', 'Golden period begins; warm light suits foregrounds. Never view the Sun unaided or through unfiltered optics.'),
+      crossing('evening-golden-end', '黄金暮光结束 · 蓝调开始', 'Golden evening ends · blue hour begins', -4, goldenSetDate,
+        '暖光迅速转为冷色平衡；可用包围曝光或固定机位记录变化。', 'Warm light quickly shifts toward cool balance; bracketing or a fixed position can record the change.'),
+      crossing('civil-dusk', '民用暮光终', 'Civil dusk ends', -6, civilDuskDate,
+        '主要亮星与行星更容易显现，天空仍有余光。', 'Major stars and planets emerge more readily while the sky retains residual light.'),
+      crossing('nautical-dusk', '航海暮光终', 'Nautical dusk ends', -12, nauticalDuskDate,
+        '较暗恒星渐显，银河细节开始改善；可校准对焦与试拍。', 'Fainter stars emerge and Milky Way detail improves; calibrate focus and take test frames.'),
+      crossing('astronomical-dusk', '天文暮光终', 'Astronomical dusk ends', -18, astronomicalDuskDate,
+        '理想深空暗夜窗口开始；实际仍受月光、云量、光害与地形影响。', 'The ideal deep-sky dark window begins; moonlight, clouds, skyglow and terrain still matter.')
+    ];
+    const timeline = markers.filter(Boolean).sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
+    const missingIds = ['astronomical-dawn', 'nautical-dawn', 'civil-dawn', 'morning-golden-start', 'sunrise', 'sunset', 'evening-golden-end', 'civil-dusk', 'nautical-dusk', 'astronomical-dusk'];
+    const presentIds = new Set(timeline.map(event => event.id));
     return {
       ...baseResult(date, latitude, longitude),
       sunrise,
@@ -141,8 +172,8 @@
         definition: '太阳中心高度 −6° 至 −4°',
         definitionEn: 'Solar center −6° to −4°.',
         morning: interval(civilDawnDate ? altitudeObject(AE.Body.Sun, observer, civilDawnDate, -6) : null,
-          blueRiseDate ? altitudeObject(AE.Body.Sun, observer, blueRiseDate, -4) : null),
-        evening: interval(blueSetDate ? altitudeObject(AE.Body.Sun, observer, blueSetDate, -4) : null,
+          goldenRiseDate ? altitudeObject(AE.Body.Sun, observer, goldenRiseDate, -4) : null),
+        evening: interval(goldenSetDate ? altitudeObject(AE.Body.Sun, observer, goldenSetDate, -4) : null,
           civilDuskDate ? altitudeObject(AE.Body.Sun, observer, civilDuskDate, -6) : null)
       },
       civilTwilight: {
@@ -151,11 +182,30 @@
         dawn: interval(civilDawnDate ? altitudeObject(AE.Body.Sun, observer, civilDawnDate, -6) : null, sunrise),
         dusk: interval(sunset, civilDuskDate ? altitudeObject(AE.Body.Sun, observer, civilDuskDate, -6) : null)
       },
-      method: `astronomy-engine ${ENGINE_VERSION}：SearchRiseSet 求日出/日落，SearchAltitude 求 −4°、−6° 交点；方位角由 Equator+Horizon 计算。`,
+      nauticalTwilight: {
+        definition: '太阳中心高度 −6° 至 −12°',
+        definitionEn: 'Solar center −6° to −12°.',
+        dawn: interval(nauticalDawnDate ? altitudeObject(AE.Body.Sun, observer, nauticalDawnDate, -12) : null,
+          civilDawnDate ? altitudeObject(AE.Body.Sun, observer, civilDawnDate, -6) : null),
+        dusk: interval(civilDuskDate ? altitudeObject(AE.Body.Sun, observer, civilDuskDate, -6) : null,
+          nauticalDuskDate ? altitudeObject(AE.Body.Sun, observer, nauticalDuskDate, -12) : null)
+      },
+      astronomicalTwilight: {
+        definition: '太阳中心高度 −12° 至 −18°',
+        definitionEn: 'Solar center −12° to −18°.',
+        dawn: interval(astronomicalDawnDate ? altitudeObject(AE.Body.Sun, observer, astronomicalDawnDate, -18) : null,
+          nauticalDawnDate ? altitudeObject(AE.Body.Sun, observer, nauticalDawnDate, -12) : null),
+        dusk: interval(nauticalDuskDate ? altitudeObject(AE.Body.Sun, observer, nauticalDuskDate, -12) : null,
+          astronomicalDuskDate ? altitudeObject(AE.Body.Sun, observer, astronomicalDuskDate, -18) : null)
+      },
+      timeline,
+      missingTimelineEvents: missingIds.filter(id => !presentIds.has(id)),
+      method: `astronomy-engine ${ENGINE_VERSION}：SearchRiseSet 求日出/日落，SearchAltitude 求 −4°、−6°、−12°、−18° 交点；方位角由 Equator+Horizon 计算。`,
       limitations: [
         ...LIMIT_COMMON,
         '黄金时刻与蓝调采用上述高度带的教学/摄影近似定义，不同资料定义可能不同。',
-        '高纬度和极昼极夜可能缺少一个或多个时段，此时对应值为 null。'
+        '高纬度和极昼极夜可能缺少一个或多个时段，此时对应值为 null；活动建议不构成天气或安全保证。',
+        '太阳观察必须使用前端安装、完好且经过认证的太阳滤光；不可裸眼或通过未滤光光学设备观察。'
       ]
     };
   }
@@ -217,17 +267,19 @@
   }
 
   const PLANETS = [
-    { id: 'mercury', body: AE.Body.Mercury, name: '水星', nameEn: 'Mercury' },
-    { id: 'venus', body: AE.Body.Venus, name: '金星', nameEn: 'Venus' },
-    { id: 'mars', body: AE.Body.Mars, name: '火星', nameEn: 'Mars' },
-    { id: 'jupiter', body: AE.Body.Jupiter, name: '木星', nameEn: 'Jupiter' },
-    { id: 'saturn', body: AE.Body.Saturn, name: '土星', nameEn: 'Saturn' }
+    { id: 'mercury', body: AE.Body.Mercury, name: '水星', nameEn: 'Mercury', radiusKm: 2439.7 },
+    { id: 'venus', body: AE.Body.Venus, name: '金星', nameEn: 'Venus', radiusKm: 6051.8 },
+    { id: 'mars', body: AE.Body.Mars, name: '火星', nameEn: 'Mars', radiusKm: 3389.5 },
+    { id: 'jupiter', body: AE.Body.Jupiter, name: '木星', nameEn: 'Jupiter', radiusKm: 69911 },
+    { id: 'saturn', body: AE.Body.Saturn, name: '土星', nameEn: 'Saturn', radiusKm: 58232 },
+    { id: 'uranus', body: AE.Body.Uranus, name: '天王星', nameEn: 'Uranus', radiusKm: 25362 },
+    { id: 'neptune', body: AE.Body.Neptune, name: '海王星', nameEn: 'Neptune', radiusKm: 24622 }
   ];
 
   const CONJUNCTION_BODIES = [
     { id: 'sun', body: AE.Body.Sun, name: '太阳', nameEn: 'Sun' },
     { id: 'moon', body: AE.Body.Moon, name: '月球', nameEn: 'Moon' },
-    ...PLANETS
+    ...PLANETS.filter(definition => definition.id !== 'uranus' && definition.id !== 'neptune')
   ];
   const CONJUNCTION_PAIRS = [];
   for (let first = 0; first < CONJUNCTION_BODIES.length; first += 1) {
@@ -619,11 +671,16 @@
     const elongation = AE.Elongation(definition.body, date);
     const sun = sunAltitude === undefined ? bodyHorizontal(AE.Body.Sun, observer, date).altitude : sunAltitude;
     const visibility = assessPlanet(position.altitude, sun, elongation.elongation, definition.id);
+    const distanceKm = light.geo_dist * 149597870.7;
+    const apparentDiameterArcsec = distanceKm > 0
+      ? 2 * Math.asin(clamp(definition.radiusKm / distanceKm, -1, 1)) * RAD * 3600
+      : null;
     return {
       id: definition.id, name: definition.name, nameEn: definition.nameEn,
       altitude: position.altitude, azimuth: position.azimuth,
       aboveHorizon: position.altitude >= 0, magnitude: round(light.mag),
-      phaseFraction: round(light.phase_fraction, 5), distanceAu: round(light.geo_dist, 7),
+      phaseFraction: round(light.phase_fraction, 5), phaseAngleDeg: round(light.phase_angle, 3), distanceAu: round(light.geo_dist, 7),
+      apparentDiameterArcsec: round(apparentDiameterArcsec, 3),
       elongation: round(elongation.elongation), eclipticSeparation: round(elongation.ecliptic_separation),
       bestPeriod: elongation.visibility === 'morning' ? '清晨' : '傍晚',
       bestPeriodEn: elongation.visibility === 'morning' ? 'Morning' : 'Evening',
@@ -640,10 +697,156 @@
       ...baseResult(date, latitude, longitude),
       sunAltitude,
       planets: PLANETS.map(definition => planetSnapshot(definition, observer, date, sunAltitude)),
-      method: `astronomy-engine ${ENGINE_VERSION}：Equator+Horizon 计算水、金、火、木、土的地平坐标；Illumination 与 Elongation 提供星等、相位和离日角。`,
+      method: `astronomy-engine ${ENGINE_VERSION}：Equator+Horizon 计算水、金、火、木、土、天王、海王的地平坐标；Illumination 与 Elongation 提供星等、相位、视直径和离日角。`,
       limitations: [
         ...LIMIT_COMMON,
         '可见性仅为高度、太阳高度与离日角的规则概算，不预测天气、光害、行星表面细节或望远镜成像。'
+      ]
+    };
+  }
+
+  const PLUTO = { id: 'pluto', body: AE.Body.Pluto, name: '冥王星', nameEn: 'Pluto', radiusKm: 1188.3 };
+  const SINGLE_PLANET_DEFINITIONS = [...PLANETS, PLUTO];
+
+  function planetDefinition(id) {
+    const definition = SINGLE_PLANET_DEFINITIONS.find(item => item.id === id);
+    if (!definition) throw new RangeError('planet id 必须是水、金、火、木、土、天王、海王或冥王星 / planet id must identify a supported planet or Pluto.');
+    return definition;
+  }
+
+  function planet(id, latitude, longitude, value) {
+    const definition = planetDefinition(id);
+    const date = asDate(value);
+    const observer = makeObserver(latitude, longitude);
+    const sunAltitude = bodyHorizontal(AE.Body.Sun, observer, date).altitude;
+    return {
+      ...baseResult(date, latitude, longitude),
+      sunAltitude,
+      planet: planetSnapshot(definition, observer, date, sunAltitude),
+      method: `astronomy-engine ${ENGINE_VERSION}：单一行星快照复用 Equator+Horizon、Illumination 与 Elongation；冥王星使用引擎内置 Pluto 模型。/ Single-body snapshots reuse Equator+Horizon, Illumination and Elongation; Pluto uses the engine's built-in model.`,
+      limitations: [
+        ...LIMIT_COMMON,
+        '相位、视直径与星等为几何近似；可见性规则不包含天气、光害、地形、云量和望远镜成像条件。 / Phase, apparent diameter and magnitude are geometric approximations; visibility excludes weather, skyglow, terrain, cloud and telescope conditions.'
+      ]
+    };
+  }
+
+  function planetSeries(id, latitude, longitude, value, options) {
+    const definition = planetDefinition(id);
+    const date = asDate(value);
+    const observer = makeObserver(latitude, longitude);
+    const input = options === undefined ? {} : options;
+    requireOptionsObject(input, 'options');
+    const startOffsetDays = input.startOffsetDays === undefined ? -180 : input.startOffsetDays;
+    const endOffsetDays = input.endOffsetDays === undefined ? 180 : input.endOffsetDays;
+    const stepDays = input.stepDays === undefined ? 1 : input.stepDays;
+    if (![startOffsetDays, endOffsetDays, stepDays].every(Number.isFinite)) throw new RangeError('时间偏移与步长必须是有限数值 / Offsets and step must be finite numbers.');
+    if (startOffsetDays > endOffsetDays) throw new RangeError('startOffsetDays 不能大于 endOffsetDays / startOffsetDays cannot exceed endOffsetDays.');
+    if (stepDays <= 0 || stepDays > 30) throw new RangeError('stepDays 必须在 0 至 30 天之间 / stepDays must be greater than 0 and at most 30.');
+    const sampleCount = Math.floor((endOffsetDays - startOffsetDays) / stepDays + 1e-9) + 1;
+    if (sampleCount > 1000) throw new RangeError('时间序列最多 1000 个采样点 / A time series may contain at most 1000 samples.');
+    const samples = [];
+    for (let index = 0; index < sampleCount; index += 1) {
+      const offsetDays = startOffsetDays + index * stepDays;
+      const sampleDate = new Date(date.getTime() + offsetDays * DAY);
+      const sunAltitude = bodyHorizontal(AE.Body.Sun, observer, sampleDate).altitude;
+      samples.push({
+        offsetDays: round(offsetDays, 6),
+        time: sampleDate.toISOString(),
+        localTime: localIso(sampleDate),
+        ...planetSnapshot(definition, observer, sampleDate, sunAltitude)
+      });
+    }
+    const extrema = field => ({
+      maximum: samples.reduce((best, sample) => !best || sample[field] > best[field] ? sample : best, null),
+      minimum: samples.reduce((best, sample) => !best || sample[field] < best[field] ? sample : best, null)
+    });
+    return {
+      ...baseResult(date, latitude, longitude),
+      planet: { id: definition.id, name: definition.name, nameEn: definition.nameEn },
+      query: { startOffsetDays, endOffsetDays, stepDays, sampleCount },
+      samples,
+      extrema: {
+        altitude: extrema('altitude'),
+        phaseFraction: extrema('phaseFraction'),
+        apparentDiameterArcsec: extrema('apparentDiameterArcsec')
+      },
+      method: `astronomy-engine ${ENGINE_VERSION}：以固定时间步长重复单行星快照，用于比较相位、视直径与几何高度；不插值成连续预报。/ Repeats single-body snapshots at a fixed step to compare phase, apparent diameter and altitude; it is not interpolated into a continuous forecast.`,
+      limitations: [
+        ...LIMIT_COMMON,
+        '采样点之间的短期变化可能被遗漏；最佳采样点不等于精确升落、 transit 或 occultation 时刻。 / Short-term changes between samples may be missed; the best sample is not an exact rise/set, transit or occultation time.'
+      ]
+    };
+  }
+
+  const JUPITER_MOONS = [
+    { id: 'io', key: 'io', name: '木卫一', nameEn: 'Io', periodDays: 1.769, color: '#f4d889' },
+    { id: 'europa', key: 'europa', name: '木卫二', nameEn: 'Europa', periodDays: 3.551, color: '#d8e6ef' },
+    { id: 'ganymede', key: 'ganymede', name: '木卫三', nameEn: 'Ganymede', periodDays: 7.155, color: '#c9b79d' },
+    { id: 'callisto', key: 'callisto', name: '木卫四', nameEn: 'Callisto', periodDays: 16.689, color: '#9e9388' }
+  ];
+
+  function unitVector(vector) {
+    const length = Math.hypot(vector.x, vector.y, vector.z);
+    if (!Number.isFinite(length) || length <= 0) throw new RangeError('无法建立木卫投影基向量 / Cannot build a Galilean-moon projection basis.');
+    return { x: vector.x / length, y: vector.y / length, z: vector.z / length };
+  }
+
+  function dot(first, second) { return first.x * second.x + first.y * second.y + first.z * second.z; }
+
+  function jupiterMoons(latitude, longitude, value) {
+    const date = asDate(value);
+    const observer = makeObserver(latitude, longitude);
+    const jupiterVector = AE.GeoVector(AE.Body.Jupiter, date, true);
+    const lineOfSight = unitVector(jupiterVector);
+    const north = unitVector({ x: -lineOfSight.x * lineOfSight.z, y: -lineOfSight.y * lineOfSight.z, z: 1 - lineOfSight.z * lineOfSight.z });
+    const east = unitVector({ x: north.y * lineOfSight.z - north.z * lineOfSight.y, y: north.z * lineOfSight.x - north.x * lineOfSight.z, z: north.x * lineOfSight.y - north.y * lineOfSight.x });
+    const distanceAu = Math.hypot(jupiterVector.x, jupiterVector.y, jupiterVector.z);
+    const positions = AE.JupiterMoons(date);
+    const arcsecPerAu = RAD * 3600 / distanceAu;
+    const moons = JUPITER_MOONS.map(definition => {
+      const position = positions[definition.key].position || positions[definition.key];
+      const xArcsec = dot(position, east) * arcsecPerAu;
+      const yArcsec = dot(position, north) * arcsecPerAu;
+      const depthAu = dot(position, lineOfSight);
+      return {
+        id: definition.id, name: definition.name, nameEn: definition.nameEn,
+        periodDays: definition.periodDays, color: definition.color,
+        xArcsec: round(xArcsec, 3), yArcsec: round(yArcsec, 3),
+        separationArcsec: round(Math.hypot(xArcsec, yArcsec), 3),
+        depthAu: round(depthAu, 8), nearSide: depthAu < 0
+      };
+    });
+    const jupiter = planetSnapshot(PLANETS.find(definition => definition.id === 'jupiter'), observer, date);
+    return {
+      ...baseResult(date, latitude, longitude),
+      jupiter,
+      orientation: { eastRight: true, northUp: true, basis: 'J2000 赤道天球切平面 / J2000 equatorial sky-plane tangent basis' },
+      moons,
+      method: `astronomy-engine ${ENGINE_VERSION}：JupiterMoons 提供相对木星的 EQJ 位置，投影到地心视线的东—北切平面；深度只区分前/后侧。 / JupiterMoons supplies EQJ positions relative to Jupiter, projected onto an east–north tangent plane; depth only distinguishes near/far sides.`,
+      limitations: [
+        ...LIMIT_COMMON,
+        '这是相对位置示意，不预测凌木、食、卫星影子或大气变化；未做观测者视差、木星扁率与完整光学 orientation 修正。 / This is a relative-position schematic, not a prediction of transits, eclipses, shadow transits or atmospheric changes; observer parallax, Jovian oblateness and full optical orientation are not modeled.',
+        '靠近木星的卫星可能被木星强光淹没；实际能否分辨取决于口径、倍率、视宁度与天空条件。 / Moons close to Jupiter may be lost in its glare; splitting depends on aperture, magnification, seeing and sky conditions.'
+      ]
+    };
+  }
+
+  function moonLibration(value) {
+    const date = asDate(value);
+    const libration = AE.Libration(date);
+    return {
+      ...baseResult(date, null, null),
+      opticalLibration: {
+        eastLongitudeDeg: round(libration.elon, 4),
+        northLatitudeDeg: round(libration.elat, 4)
+      },
+      distanceKm: round(libration.dist_km, 2),
+      apparentDiameterArcsec: round(libration.diam_deg * 3600, 3),
+      method: `astronomy-engine ${ENGINE_VERSION}：Libration 给出光学天平动、地心距离与视直径；月面标记仅为近似定位。/ Libration supplies optical libration, geocentric distance and apparent diameter; lunar markers are approximate locating aids.`,
+      limitations: [
+        ...LIMIT_COMMON,
+        '光学天平动不等于精确月面坐标投影；未建模观测者视差、月面地形与摄影镜头方向。 / Optical libration is not an exact lunar-surface projection; observer parallax, terrain and camera orientation are not modeled.'
       ]
     };
   }
@@ -722,17 +925,182 @@
   };
 
   function catalogHorizontal(ra, dec, observer, date) {
+    if (!Number.isFinite(ra) || !Number.isFinite(dec) || dec < -90 || dec > 90) return null;
     const time = AE.MakeTime(date);
-    const raRadians = ra * 15 * DEG;
+    const raRadians = normalize(ra, 24) * 15 * DEG;
     const decRadians = dec * DEG;
     const vector = new AE.Vector(
       Math.cos(decRadians) * Math.cos(raRadians),
       Math.cos(decRadians) * Math.sin(raRadians),
       Math.sin(decRadians), time
     );
-    const horizontal = AE.RotateVector(AE.Rotation_EQJ_HOR(time, observer), vector);
+    const equatorOfDate = AE.RotateVector(AE.Rotation_EQJ_EQD(time), vector);
+    const horizontal = AE.RotateVector(AE.Rotation_EQD_HOR(time, observer), equatorOfDate);
     const sphere = AE.HorizonFromVector(horizontal, 'normal');
     return { altitude: round(sphere.lat), azimuth: round(normalize(sphere.lon)) };
+  }
+
+  const TARGET_TYPE_ALIASES = {
+    star: 'stars', stars: 'stars', 'deep-sky': 'deep-sky', deepsky: 'deep-sky', 'deep sky': 'deep-sky',
+    planet: 'planets', planets: 'planets', moon: 'moon', all: 'all'
+  };
+  const ALL_TARGET_TYPES = ['stars', 'deep-sky', 'planets', 'moon'];
+
+  function normalizeTargetTypes(value) {
+    if (value === undefined || value === null || value === '') return ALL_TARGET_TYPES;
+    const requested = Array.isArray(value) ? value : String(value).split(',');
+    const selected = new Set();
+    for (const entry of requested) {
+      const type = TARGET_TYPE_ALIASES[String(entry).trim().toLowerCase()];
+      if (!type) throw new RangeError('targetTypes 仅支持 stars、deep-sky、planets、moon 或 all。');
+      if (type === 'all') return ALL_TARGET_TYPES;
+      selected.add(type);
+    }
+    return selected.size ? ALL_TARGET_TYPES.filter(type => selected.has(type)) : ALL_TARGET_TYPES;
+  }
+
+  function magnitudeLimit(value) {
+    if (value === undefined || value === null || value === '') return null;
+    if (!Number.isFinite(value) || value < -30 || value > 30) throw new RangeError('maxMagnitude 必须在 −30 至 30 之间。');
+    return value;
+  }
+
+  function withinMagnitude(magnitude, limit) {
+    return limit === null || (Number.isFinite(magnitude) && magnitude <= limit);
+  }
+
+  function queryTargets(data, settings, value) {
+    const input = settings || {};
+    if (!input || typeof input !== 'object' || Array.isArray(input)) throw new TypeError('settings 必须是对象。');
+    const date = asDate(value === undefined ? input.date : value);
+    const observer = makeObserver(input.latitude, input.longitude);
+    const minimumAltitude = input.minimumAltitude === undefined ? 0 : input.minimumAltitude;
+    if (!Number.isFinite(minimumAltitude) || minimumAltitude < -90 || minimumAltitude > 90) throw new RangeError('minimumAltitude 必须在 −90 至 90 之间。');
+    const maxMagnitude = magnitudeLimit(input.maxMagnitude);
+    const types = normalizeTargetTypes(input.targetTypes);
+    const targetLimit = input.targetLimit === undefined ? 200 : input.targetLimit;
+    if (!Number.isInteger(targetLimit) || targetLimit < 1 || targetLimit > 300) throw new RangeError('targetLimit 必须是 1 至 300 的整数。');
+    const source = data || {};
+    const targets = [];
+    const addCatalog = (item, type, extra = {}) => {
+      const position = catalogHorizontal(item.ra, item.dec, observer, date);
+      if (!position || position.altitude < minimumAltitude || !withinMagnitude(item.magnitude, maxMagnitude)) return;
+      targets.push({
+        id: String(item.id), type, ...displayName(item), magnitude: Number.isFinite(item.magnitude) ? round(item.magnitude, 3) : null,
+        altitude: position.altitude, azimuth: position.azimuth, aboveHorizon: position.altitude >= 0,
+        direction: normalize(position.azimuth), ra: round(item.ra, 6), dec: round(item.dec, 6),
+        ...extra
+      });
+    };
+    if (types.includes('stars')) {
+      for (const star of Array.isArray(source.stars) ? source.stars : []) {
+        if (!star || !Number.isFinite(star.ra) || !Number.isFinite(star.dec)) continue;
+        addCatalog(star, 'star', {
+          latin: star.latin || '', constellation: star.constellation || '', constellationEn: star.constellationEn || ''
+        });
+      }
+    }
+    if (types.includes('deep-sky')) {
+      for (const item of Array.isArray(source.deepSky) ? source.deepSky : []) {
+        if (!item) continue;
+        const coordinates = Number.isFinite(item.ra) && Number.isFinite(item.dec)
+          ? item : DEEP_SKY_COORDINATES[String(item.id).toUpperCase()];
+        if (!coordinates) continue;
+        addCatalog({ ...item, ra: coordinates.ra, dec: coordinates.dec }, 'deep-sky', {
+          objectType: item.type || '', objectTypeEn: item.typeEn || '', equipment: item.equipment || '', equipmentEn: item.equipmentEn || '',
+          nakedEye: item.nakedEye || '', nakedEyeEn: item.nakedEyeEn || '', finding: item.finding || '', findingEn: item.findingEn || ''
+        });
+      }
+    }
+    const bodyTarget = (definition, type, extra = {}) => {
+      const position = bodyHorizontal(definition.body, observer, date);
+      if (position.altitude < minimumAltitude || !withinMagnitude(extra.magnitude, maxMagnitude)) return;
+      targets.push({
+        id: definition.id, type, name: definition.name, nameEn: definition.nameEn,
+        magnitude: extra.magnitude ?? null, altitude: position.altitude, azimuth: position.azimuth,
+        aboveHorizon: position.altitude >= 0, direction: position.azimuth, ...extra
+      });
+    };
+    if (types.includes('planets')) {
+      for (const definition of PLANETS) {
+        const snapshot = planetSnapshot(definition, observer, date);
+        const details = (source.planets || []).find(item => item.id === definition.id) || {};
+        bodyTarget(definition, 'planet', {
+          magnitude: snapshot.magnitude, elongation: snapshot.elongation, phaseFraction: snapshot.phaseFraction,
+          apparentDiameterArcsec: snapshot.apparentDiameterArcsec, visibility: snapshot.visibility,
+          observation: details.observation || '', observationEn: details.observationEn || '',
+          equipment: details.telescope || '', equipmentEn: details.telescopeEn || ''
+        });
+      }
+    }
+    if (types.includes('moon')) {
+      const illumination = AE.Illumination(AE.Body.Moon, date);
+      const distanceKm = illumination.geo_dist * 149597870.7;
+      bodyTarget({ id: 'moon', body: AE.Body.Moon, name: '月球', nameEn: 'Moon' }, 'moon', {
+        magnitude: round(illumination.mag), phaseFraction: round(illumination.phase_fraction, 5),
+        illuminatedPercent: round(illumination.phase_fraction * 100, 2),
+        apparentDiameterArcsec: round(2 * Math.asin(clamp(1737.4 / distanceKm, -1, 1)) * RAD * 3600, 3)
+      });
+    }
+    targets.sort((a, b) => b.altitude - a.altitude
+      || (Number.isFinite(a.magnitude) && Number.isFinite(b.magnitude) ? a.magnitude - b.magnitude : 0)
+      || a.type.localeCompare(b.type) || a.id.localeCompare(b.id));
+    const limited = targets.slice(0, targetLimit);
+    return {
+      ...baseResult(date, input.latitude, input.longitude),
+      query: { targetTypes: types, minimumAltitude, maxMagnitude, targetLimit, exactTime: true },
+      targets: limited,
+      counts: {
+        total: limited.length,
+        stars: limited.filter(item => item.type === 'star').length,
+        deepSky: limited.filter(item => item.type === 'deep-sky').length,
+        planets: limited.filter(item => item.type === 'planet').length,
+        moon: limited.filter(item => item.type === 'moon').length,
+        beforeLimit: targets.length
+      },
+      method: `astronomy-engine ${ENGINE_VERSION}：目录 J2000 坐标先经 Rotation_EQJ_EQD 转到当日赤道，再经 Rotation_EQD_HOR 求地平位置；行星与月球使用 Equator+Horizon。`,
+      limitations: [
+        ...LIMIT_COMMON,
+        '查询只覆盖传入目录；未列入目录的恒星与深空目标不会出现。视星等筛选不判断器材、表面亮度或实际可见性。',
+        '标准折射与几何高度不等同于现场可观测性；不使用实时天气、光害、云量或地形数据。'
+      ]
+    };
+  }
+
+  function compareLatitudes(data, settings, value) {
+    const input = settings || {};
+    if (!Number.isFinite(input.latitude) || !Number.isFinite(input.comparisonLatitude)) throw new RangeError('latitude 与 comparisonLatitude 必须为有限数值。');
+    const date = asDate(value === undefined ? input.date : value);
+    const common = { ...input, targetLimit: 300 };
+    const first = queryTargets(data, common, date);
+    const second = queryTargets(data, { ...common, latitude: input.comparisonLatitude }, date);
+    const secondById = new Map(second.targets.map(item => [`${item.type}:${item.id}`, item]));
+    const firstById = new Map(first.targets.map(item => [`${item.type}:${item.id}`, item]));
+    const keys = [...new Set([...firstById.keys(), ...secondById.keys()])];
+    const comparisons = keys.map(key => {
+      const a = firstById.get(key) || null;
+      const b = secondById.get(key) || null;
+      return {
+        key, target: a || b,
+        first: a, second: b,
+        altitudeDifference: a && b ? round(b.altitude - a.altitude, 3) : null,
+        azimuthDifference: a && b ? round(((b.azimuth - a.azimuth + 540) % 360) - 180, 3) : null,
+        visibilityChanged: Boolean(a) !== Boolean(b)
+      };
+    }).sort((a, b) => (b.first?.altitude ?? -90) - (a.first?.altitude ?? -90));
+    return {
+      date: date.toISOString(),
+      longitude: round(input.longitude, 6),
+      first: { latitude: round(input.latitude, 6), result: first },
+      second: { latitude: round(input.comparisonLatitude, 6), result: second },
+      comparisons,
+      method: `astronomy-engine ${ENGINE_VERSION}：两个纬度使用完全相同时刻、经度、目录与筛选条件分别计算。`,
+      limitations: [
+        ...LIMIT_COMMON,
+        '差异只来自纬度几何；不包含地形、建筑、天气、光害、观测者身高与当地时区差异。',
+        '方位角差按最短角差归一化到 −180° 至 180°；缺失目标表示未通过筛选或不在目录中。'
+      ]
+    };
   }
 
   function displayName(item) {
@@ -751,6 +1119,8 @@
     const minimumAltitude = input.minimumAltitude === undefined ? 10 : input.minimumAltitude;
     if (!Number.isFinite(minimumAltitude) || minimumAltitude < -90 || minimumAltitude > 90) throw new RangeError('minimumAltitude 必须在 −90 至 90 之间。');
     const targetLimit = clamp(Math.round(input.targetLimit ?? input.limit ?? 5) || 5, 1, 20);
+    const maxMagnitude = magnitudeLimit(input.maxMagnitude);
+    const targetTypes = normalizeTargetTypes(input.targetTypes === undefined ? ['stars', 'deep-sky', 'planets'] : input.targetTypes);
     const maxSunAltitude = input.maxSunAltitude === undefined ? -6 : input.maxSunAltitude;
     if (!Number.isFinite(maxSunAltitude) || maxSunAltitude < -90 || maxSunAltitude > 90) throw new RangeError('maxSunAltitude 必须在 −90 至 90 之间。');
     const source = data || {};
@@ -788,7 +1158,7 @@
 
     const brightStars = [];
     for (const star of Array.isArray(source.stars) ? source.stars : []) {
-      if (!Number.isFinite(star.ra) || !Number.isFinite(star.dec) || !Number.isFinite(star.magnitude)) continue;
+      if (!targetTypes.includes('stars') || !Number.isFinite(star.ra) || !Number.isFinite(star.dec) || !Number.isFinite(star.magnitude) || !withinMagnitude(star.magnitude, maxMagnitude)) continue;
       const best = bestCatalogTarget(star, star);
       if (!best || best.altitude < minimumAltitude) continue;
       const moonAltitude = bodyHorizontal(AE.Body.Moon, observer, best.time).altitude;
@@ -803,6 +1173,7 @@
     const deepSky = [];
     const unlocatedDeepSky = [];
     for (const item of Array.isArray(source.deepSky) ? source.deepSky : []) {
+      if (!targetTypes.includes('deep-sky') || !withinMagnitude(item.magnitude, maxMagnitude)) continue;
       const coordinates = Number.isFinite(item.ra) && Number.isFinite(item.dec)
         ? item : DEEP_SKY_COORDINATES[String(item.id).toUpperCase()];
       if (!coordinates) { unlocatedDeepSky.push(item.id); continue; }
@@ -818,6 +1189,7 @@
 
     const planetTargets = [];
     for (const definition of PLANETS) {
+      if (!targetTypes.includes('planets')) continue;
       let best = null;
       for (const time of darkSamples) {
         const snapshot = planetSnapshot(definition, observer, time);
@@ -825,15 +1197,36 @@
       }
       if (!best || best.snapshot.altitude < minimumAltitude) continue;
       const snapshot = best.snapshot;
+      if (!withinMagnitude(snapshot.magnitude, maxMagnitude)) continue;
       planetTargets.push(finishTarget(
         { id: definition.id, name: definition.name, nameEn: definition.nameEn },
         { time: best.time, altitude: snapshot.altitude, azimuth: snapshot.azimuth },
         snapshot.altitude + snapshot.elongation * .25 + (6 - snapshot.magnitude) * 2,
         {
           type: 'planet', magnitude: snapshot.magnitude, elongation: snapshot.elongation,
-          bestPeriod: snapshot.bestPeriod, bestPeriodEn: snapshot.bestPeriodEn, visibility: snapshot.visibility
+          phaseFraction: snapshot.phaseFraction, phaseAngleDeg: snapshot.phaseAngleDeg,
+          apparentDiameterArcsec: snapshot.apparentDiameterArcsec, visibility: snapshot.visibility,
+          ...(Number.isFinite(snapshot.ringTiltDeg) ? { ringTiltDeg: snapshot.ringTiltDeg } : {})
         }
       ));
+    }
+
+    const moonTargets = [];
+    if (targetTypes.includes('moon')) {
+      let best = null;
+      for (const time of darkSamples) {
+        const position = bodyHorizontal(AE.Body.Moon, observer, time);
+        const light = AE.Illumination(AE.Body.Moon, time);
+        if (!best || position.altitude > best.altitude) best = { time, position, magnitude: round(light.mag) };
+      }
+      if (best && best.position.altitude >= minimumAltitude && withinMagnitude(best.magnitude, maxMagnitude)) {
+        moonTargets.push(finishTarget(
+          { id: 'moon', name: '月球', nameEn: 'Moon' },
+          { time: best.time, altitude: best.position.altitude, azimuth: best.position.azimuth },
+          best.position.altitude * 1.5 + (10 - best.magnitude) * 2,
+          { type: 'moon', magnitude: best.magnitude }
+        ));
+      }
     }
 
     const sortTargets = items => items.sort((a, b) => b.score - a.score || b.bestAltitude - a.bestAltitude).slice(0, targetLimit);
@@ -845,13 +1238,17 @@
         maxSunAltitude, hasDarkSamples: darkSamples.length > 0, sampleMinutes: 30
       },
       moon: { at: midpoint.toISOString(), ...phase },
-      brightStars: sortTargets(brightStars), deepSky: sortTargets(deepSky), planets: sortTargets(planetTargets),
-      counts: { brightStars: Math.min(brightStars.length, targetLimit), deepSky: Math.min(deepSky.length, targetLimit), planets: Math.min(planetTargets.length, targetLimit) },
+      brightStars: sortTargets(brightStars), deepSky: sortTargets(deepSky), planets: sortTargets(planetTargets), moonTargets: sortTargets(moonTargets),
+      query: { targetTypes, maxMagnitude, minimumAltitude, targetLimit },
+      counts: {
+        brightStars: Math.min(brightStars.length, targetLimit), deepSky: Math.min(deepSky.length, targetLimit),
+        planets: Math.min(planetTargets.length, targetLimit), moon: Math.min(moonTargets.length, targetLimit)
+      },
       unlocatedDeepSky,
-      method: `astronomy-engine ${ENGINE_VERSION}：J2000 星表坐标经 Rotation_EQJ_HOR 转换，在民用暗夜窗口内每 30 分钟采样；行星与月相使用同一本地引擎。`,
+      method: `astronomy-engine ${ENGINE_VERSION}：J2000 星表坐标经 Rotation_EQJ_EQD 与 Rotation_EQD_HOR 转换，在民用暗夜窗口内每 30 分钟采样；行星与月相使用同一本地引擎。`,
       limitations: [
         ...LIMIT_COMMON,
-        '三类目标为亮星、深空、行星；只使用传入目录，M42/M45/M31 缺坐标时使用模块内置 J2000 坐标。',
+        '目标类型、最低高度与视星等上限由调用者筛选；目录缺坐标的目标会明确列入 unlocatedDeepSky，不补造位置。',
         '最佳高度是 30 分钟采样近似；月光扣分为启发式，不能替代当地云量、光害和辐射点/目标升落预报。'
       ]
     };
@@ -860,6 +1257,7 @@
   return {
     version: VERSION,
     engine: { name: 'astronomy-engine', version: ENGINE_VERSION, license: 'MIT', build: 'astronomy.browser.js (UMD)' },
-    sunEvents, moonPhase, moonEvents, planets, meteorShowers, tonightTargets, conjunctions, sunsetConditions
+    sunEvents, moonPhase, moonEvents, planets, planet, planetSeries, jupiterMoons, moonLibration,
+    meteorShowers, tonightTargets, conjunctions, sunsetConditions, queryTargets, compareLatitudes
   };
 });

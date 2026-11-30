@@ -11,17 +11,24 @@
     progress: new Set(readStore('lizzstar-progress', [])),
     glossaryQuery: '', glossaryCategory: 'all', glossaryLimit: 24,
     mnemonicIndex: 0, mnemonicFlipped: false, wishOffset: 0, topicQuery: '',
-    currentSection: 'home', searchResults: [], searchCursor: -1
+    currentSection: 'home', searchResults: [], searchCursor: -1, passportSuggestion: null,
+    binaryMotion: false, keplerMotion: false
   };
   let lastDialogFocus = null;
 
-  function section(id) { document.getElementById(id)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
+  function section(id) { document.getElementById(id)?.scrollIntoView({ behavior: LIZZ.motion.scrollBehavior() }); }
   function byId(list, id) { return list.find(item => item.id === id); }
   function listPair(object, key, ordered = false) {
     const values = LIZZ.language === 'en' && object[`${key}En`] ? object[`${key}En`] : object[key] || [];
     return values.length ? `<${ordered ? 'ol' : 'ul'}>${values.map(value => `<li>${escapeHTML(value)}</li>`).join('')}</${ordered ? 'ol' : 'ul'}>` : '';
   }
   function emptyContent(message) { return `<div class="empty-state">${escapeHTML(message || choose('此部分内容未能载入，请检查本地数据文件。', 'This content could not be loaded. Check the local data files.'))}</div>`; }
+  function metric(label, value, note = '') { return `<article><span>${escapeHTML(label)}</span><strong>${escapeHTML(value)}</strong>${note ? `<small>${escapeHTML(note)}</small>` : ''}</article>`; }
+  function momentText(value) {
+    if (!value) return '—';
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? '—' : new Intl.DateTimeFormat(LIZZ.language === 'en' ? 'en-GB' : 'zh-CN', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  }
 
   /* 通用档案对话框与可返回的 Hash 地址 */
   function showDialog(html, wide = false) {
@@ -30,7 +37,10 @@
     if (!dialog.open) lastDialogFocus = document.activeElement;
     $('#dialog-content').innerHTML = html;
     dialog.scrollTop = 0;
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.open) {
+      if (typeof dialog.showModal === 'function') dialog.showModal();
+      else dialog.setAttribute('open', '');
+    }
     LIZZ_A11Y.nameDialog(dialog);
     const heading = $('h2', dialog);
     if (heading) { heading.tabIndex = -1; heading.focus(); } else $('#dialog-close').focus();
@@ -38,6 +48,7 @@
   function restoreDialogFocus() {
     const triggerId = lastDialogFocus?.dataset?.openTopic;
     const target = triggerId ? $$('[data-open-topic]').find(node => node.dataset.openTopic === triggerId) : lastDialogFocus;
+    lastDialogFocus = null;
     if (target?.isConnected) target.focus({ preventScroll: true });
   }
   function clearDialogRoute() {
@@ -45,7 +56,9 @@
   }
   function closeDialog() {
     clearDialogRoute();
-    $('#star-dialog').close();
+    const dialog = $('#star-dialog');
+    if (typeof dialog.close === 'function') dialog.close();
+    else dialog.removeAttribute('open');
     restoreDialogFocus();
   }
   function dialogHeader(kicker, title, subtitle) {
@@ -113,6 +126,7 @@
   const canvas = $('#sky-map');
   const context = canvas?.getContext('2d');
   let hitPoints = [];
+let atlasTouchGuard = null;
   const diagramConstellations = () => DATA.constellations.filter(item => item.stars?.length);
   function drawBackgroundStars(width, height) {
     if (!context) return;
@@ -139,8 +153,8 @@
   }
   function renderMap() {
     if (!context || !canvas) return;
-    const width = Math.max(300, Math.round(canvas.clientWidth || 1000));
-    const columns = width < 560 ? 2 : width < 820 ? 3 : 4;
+    const cssWidth = Math.max(300, Math.round(canvas.clientWidth || 1000));
+    const columns = cssWidth < 560 ? 2 : cssWidth < 820 ? 3 : 4;
     const pageSize = columns * 2;
     const diagrams = diagramConstellations();
     const totalPages = Math.max(1, Math.ceil(diagrams.length / pageSize));
@@ -148,11 +162,12 @@
     const selected = state.constellation !== 'all';
     const visible = selected ? diagrams.filter(item => item.id === state.constellation) : diagrams.slice(state.mapPage * pageSize, (state.mapPage + 1) * pageSize);
     const rows = selected ? 1 : Math.max(1, Math.ceil(visible.length / columns));
-    const cellHeight = width < 560 ? 205 : 220;
-    const height = selected ? Math.max(380, Math.min(620, width * .66)) : rows * cellHeight;
-    const ratio = Math.min(devicePixelRatio || 1, 2);
-    canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
-    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    const cellHeight = cssWidth < 560 ? 205 : 220;
+    const desiredHeight = selected ? Math.max(380, Math.min(620, cssWidth * .66)) : rows * cellHeight;
+    const fitted = window.LIZZ_CANVAS?.fitCanvas(canvas, desiredHeight);
+    if (!fitted) return;
+    const width = fitted.width;
+    const height = fitted.height;
     const gradient = context.createRadialGradient(width / 2, height / 2, 10, width / 2, height / 2, Math.max(width, height) * .7);
     gradient.addColorStop(0, '#1c1831'); gradient.addColorStop(1, '#090816');
     context.fillStyle = gradient; context.fillRect(0, 0, width, height);
@@ -236,8 +251,10 @@
   }
   function nearestPoint(event) {
     const rect = canvas.getBoundingClientRect();
-    const x = event.clientX - rect.left;
-    const y = event.clientY - rect.top;
+    const scaleX = rect.width ? canvas.clientWidth / rect.width : 1;
+    const scaleY = rect.height ? canvas.clientHeight / rect.height : 1;
+    const x = (event.clientX - rect.left) * scaleX;
+    const y = (event.clientY - rect.top) * scaleY;
     let nearest = null; let distance = 22;
     hitPoints.forEach(point => { const current = Math.hypot(point.x - x, point.y - y); if (current < distance) { nearest = point; distance = current; } });
     return nearest;
@@ -272,7 +289,69 @@
   function renderStarGrid(filter = $('#star-filter').value || '') {
     const query = filter.trim().toLowerCase();
     const stars = DATA.stars.filter(star => `${star.name}${star.nameEn}${star.latin}${star.constellation}${star.constellationEn}${pick(star, 'feature')}`.toLowerCase().includes(query));
-    $('#star-grid').innerHTML = stars.length ? stars.map(star => `<button class="star-card" type="button" data-open-star="${star.id}"><span class="star-card-top"><span>${escapeHTML(pick(star, 'constellation'))}</span><span>${choose('视星等', 'Mag.')} ${escapeHTML(star.magnitudeText || star.magnitude)}</span></span><h4>${escapeHTML(pick(star, 'name'))}</h4><span class="star-latin">${escapeHTML(star.latin)}</span><p>${escapeHTML(pick(star, 'feature'))}</p><span class="star-arrow" aria-hidden="true">↗</span></button>`).join('') : emptyContent(choose('没有找到匹配的恒星。', 'No matching stars found.'));
+    $('#star-grid').innerHTML = stars.length ? stars.map(star => `<button class="star-card" type="button" data-open-star="${star.id}"><span class="star-card-top"><span>${escapeHTML(pick(star, 'constellation'))}</span><span>${choose('视星等', 'Mag.')} ${escapeHTML(star.magnitudeText || star.magnitude)}</span></span><h4>${escapeHTML(pick(star, 'name'))}</h4><span class="star-latin">${escapeHTML(star.latin)}</span><p>${escapeHTML(pick(star, 'feature'))}</p><span class="star-card-position">J2000 · ${Number(star.ra).toFixed(2)} h / ${Number(star.dec).toFixed(2)}°</span><span class="star-arrow" aria-hidden="true">↗</span></button>`).join('') : emptyContent(choose('没有找到匹配的恒星。', 'No matching stars found.'));
+  }
+  function starVector(star) {
+    const ra = Number(star.ra) * 15 * Math.PI / 180;
+    const dec = Number(star.dec) * Math.PI / 180;
+    return [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)];
+  }
+  const vectorDot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  function angularSeparation(first, second) {
+    const a = starVector(first); const b = starVector(second);
+    return Math.acos(Math.min(1, Math.max(-1, vectorDot(a, b)))) * 180 / Math.PI;
+  }
+  function starColor(star) {
+    const spectral = String(star?.spectral || '').toUpperCase();
+    if (/^O|^B/.test(spectral)) return '#b9d8ff';
+    if (/^A/.test(spectral)) return '#eef3ff';
+    if (/^F/.test(spectral)) return '#fff4cf';
+    if (/^G/.test(spectral)) return '#ffe0a0';
+    if (/^K/.test(spectral)) return '#ffc07d';
+    if (/^M/.test(spectral)) return '#ff9a72';
+    return '#fff0d7';
+  }
+  function starRelativeSVG(star) {
+    const center = starVector(star);
+    const ra = Number(star.ra) * 15 * Math.PI / 180;
+    const dec = Number(star.dec) * Math.PI / 180;
+    const east = [-Math.sin(ra), Math.cos(ra), 0];
+    const north = [-Math.sin(dec) * Math.cos(ra), -Math.sin(dec) * Math.sin(ra), Math.cos(dec)];
+    const neighbors = DATA.stars.filter(item => item.id !== star.id && Number.isFinite(item.ra) && Number.isFinite(item.dec))
+      .map(item => ({ item, separation: angularSeparation(star, item) }))
+      .filter(item => item.separation > .05 && item.separation <= 25)
+      .sort((a, b) => a.separation - b.separation).slice(0, 3);
+    const scale = 190;
+    const projected = neighbors.map(({ item, separation }) => {
+      const vector = starVector(item);
+      const denominator = Math.max(.01, vectorDot(center, vector));
+      return { item, separation, x: 100 + vectorDot(east, vector) / denominator * scale, y: 58 - vectorDot(north, vector) / denominator * scale };
+    }).filter(point => point.x >= 8 && point.x <= 192 && point.y >= 8 && point.y <= 108);
+    const rings = [5, 10, 20].map(angle => `<circle cx="100" cy="58" r="${Math.tan(angle * Math.PI / 180) * scale}" fill="none" stroke="rgba(185,173,232,.14)" stroke-width=".7"/>`).join('');
+    const labels = projected.map(point => `<g><line x1="100" y1="58" x2="${point.x.toFixed(2)}" y2="${point.y.toFixed(2)}" stroke="rgba(237,197,156,.28)" stroke-width=".7" stroke-dasharray="2 3"/><circle cx="${point.x.toFixed(2)}" cy="${point.y.toFixed(2)}" r="2.4" fill="${starColor(point.item)}"/><text x="${(point.x + 4).toFixed(2)}" y="${(point.y - 4).toFixed(2)}" fill="#c9d4e5" font-size="7">${escapeHTML(pick(point.item, 'name'))}</text><title>${escapeHTML(pick(point.item, 'name'))} · ${point.separation.toFixed(1)}°</title></g>`).join('');
+    const svg = `<svg class="star-relative-svg" viewBox="0 0 200 116" role="img" aria-label="${escapeHTML(choose(`以${pick(star, 'name')}为中心的局部天球示意，显示最近邻星`, `Local sky schematic centred on ${pick(star, 'name')} with nearest neighbours`))}"><title>${escapeHTML(choose('局部切平面示意，非精确天球投影', 'Local tangent-plane schematic, not an exact sky projection'))}</title><rect width="200" height="116" rx="10" fill="#0b1220"/><path d="M8 58H192M100 8V108" stroke="rgba(185,173,232,.12)" stroke-width=".6"/>${rings}${labels}<circle cx="100" cy="58" r="8" fill="${starColor(star)}" opacity=".12"/><circle cx="100" cy="58" r="3.6" fill="${starColor(star)}"/><path d="M92 58H108M100 50V66" stroke="#fff0d7" stroke-width=".7"/><text x="100" y="111" text-anchor="middle" fill="#8f9bb0" font-size="7">${escapeHTML(choose('5° / 10° / 20° 角距离环', '5° / 10° / 20° separation rings'))}</text></svg>`;
+    return { svg, neighbors };
+  }
+  function renderStarRelative() {
+    const container = $('#star-relative-grid');
+    if (!container) return;
+    let input = null;
+    try { input = window.LIZZ_SKY?.getInput?.(); } catch (_) { input = null; }
+    const validSky = input && Number.isFinite(input.latitude) && Number.isFinite(input.longitude) && input.date instanceof Date && !Number.isNaN(input.date.getTime());
+    const stars = DATA.stars.filter(star => Number.isFinite(star.magnitude) && Number.isFinite(star.ra) && Number.isFinite(star.dec))
+      .sort((a, b) => a.magnitude - b.magnitude).slice(0, 8);
+    container.innerHTML = stars.map(star => {
+      const relative = starRelativeSVG(star);
+      const nearest = relative.neighbors[0];
+      let position = choose('高度/方位不可用', 'Altitude/azimuth unavailable');
+      if (validSky) {
+        try {
+          const horizontal = A.equatorialToHorizontal(star.ra, star.dec, input.latitude, input.longitude, input.date);
+          position = `${choose('高度', 'Altitude')} ${formatNumber(horizontal.altitude, 1)}° · ${choose('方位', 'Azimuth')} ${formatNumber(horizontal.azimuth, 1)}°`;
+        } catch (_) { position = choose('高度/方位不可用', 'Altitude/azimuth unavailable'); }
+      }
+      return `<button class="star-relative-card" type="button" data-open-star="${star.id}">${relative.svg}<span class="star-relative-copy"><span class="star-card-top"><span>${escapeHTML(pick(star, 'constellation'))}</span><span>${escapeHTML(star.spectral || '—')}</span></span><strong>${escapeHTML(pick(star, 'name'))}</strong><span class="star-latin">${escapeHTML(star.latin)}</span><span>${nearest ? `${escapeHTML(choose('最近邻', 'Nearest'))}: ${escapeHTML(pick(nearest.item, 'name'))} · ${nearest.separation.toFixed(1)}°` : escapeHTML(choose('25° 内无其他目录恒星', 'No other catalogue star within 25°'))}</span><span>${escapeHTML(position)}</span><small>${escapeHTML(choose('本地近似 · 非导航用途', 'Local approximation · not for navigation'))}</small></span></button>`;
+    }).join('') || emptyContent();
   }
   function renderStarNames() {
     const stars = DATA.stars.filter(star => star.nameOrigin).slice(0, 16);
@@ -408,6 +487,37 @@
     magnitude: updateMagnitude,
     telescope: updateTelescope
   };
+  function setMetric(selector, value, format) {
+    LIZZ.motion.setNumber($(selector), value, format);
+  }
+  function updateMotionControls() {
+    const reduced = LIZZ.motion.reduced();
+    ['gravity', 'kepler'].forEach(kind => {
+      const prefix = kind === 'gravity' ? 'binary' : 'kepler';
+      const motionKey = kind === 'gravity' ? 'binaryMotion' : 'keplerMotion';
+      const button = $(`#${prefix}-motion-toggle`);
+      const note = $(`#${prefix}-motion-note`);
+      const playing = !reduced && !document.hidden && state[motionKey];
+      const stage = kind === 'gravity' ? $('#binary-stage') : $('#orbit-demo');
+      stage?.classList.toggle('is-playing', playing && !$(`#lab-${kind}`).hidden);
+      if (button) {
+        button.disabled = reduced;
+        button.setAttribute('aria-pressed', String(playing));
+        button.textContent = playing ? choose('暂停轨道示意', 'Pause orbit schematic') : choose('播放轨道示意', 'Play orbit schematic');
+      }
+      if (note) note.textContent = reduced
+        ? choose('系统已开启“减少动态效果”，轨道保持静止；参数与数值仍可正常调整。', 'Reduced motion is enabled, so the orbit stays still; parameters and values remain adjustable.')
+        : choose('动画只表示相对运动，不按真实时间或真实轨道比例。', 'The animation shows relative motion only, not real time or true orbital scale.');
+    });
+    const meteorButton = $('#wish-meteor');
+    if (meteorButton) meteorButton.disabled = reduced;
+  }
+  function setOrbitMotion(kind, playing) {
+    if (kind !== 'gravity' && kind !== 'kepler') return;
+    const motionKey = kind === 'gravity' ? 'binaryMotion' : 'keplerMotion';
+    state[motionKey] = Boolean(playing) && !LIZZ.motion.prefersReducedMotion() && !document.hidden;
+    updateMotionControls();
+  }
   function selectLab(id) {
     if (!$(`#lab-${id}`)) return;
     state.lab = id;
@@ -422,6 +532,7 @@
     labRenderers[id]?.();
     LIZZ_LABS.refresh(id);
     renderLabConnections(id);
+    updateMotionControls();
   }
   function wavelengthRGB(wavelength) {
     let r = 0, g = 0, b = 0;
@@ -433,21 +544,41 @@
     else if (wavelength <= 750) { r = 1; }
     return [r, g, b].map(value => Math.round(Math.pow(Math.max(0, value), .8) * 255));
   }
+  function renderSpectralBand(temperature) {
+    const node = $('#spectral-temperature-band');
+    if (!node) return;
+    const classification = LIZZ_LABS.spectralClassification(temperature);
+    const position = (Math.log10(40000) - Math.log10(temperature)) / (Math.log10(40000) - Math.log10(2500)) * 100;
+    const bands = [
+      ['O', '≥ 30000', '#9db9ff'], ['B', '10000–30000', '#b9d0ff'], ['A', '7500–10000', '#eef3ff'],
+      ['F', '6000–7500', '#fff0cf'], ['G', '5200–6000', '#ffe19a'], ['K', '3700–5200', '#ffb779'], ['M', '< 3700', '#ef8b6d']
+    ];
+    node.innerHTML = `<div class="spectral-band-plot" role="img" aria-label="${escapeHTML(choose(`光谱分类色温带，当前 ${classification.code} 型 ${classification.zh}`, `Spectral colour-temperature band; current class ${classification.code} ${classification.en}`))}"><div class="spectral-band-gradient"></div><span class="spectral-band-marker" style="left:${position.toFixed(2)}%;--marker-color:${classification.color}"><b>${classification.code}</b></span></div><div class="spectral-band-labels">${bands.map(([code, range, color]) => `<span style="--band-color:${color}"><b>${code}</b><small>${range} K</small></span>`).join('')}</div>`;
+  }
   function updateSpectrum() {
     const temperature = Number($('#temperature').value); const velocity = Number($('#radial-velocity').value);
     $('#temperature-value').textContent = `${temperature} K`; $('#velocity-value').textContent = `${velocity > 0 ? '+' : ''}${velocity} km/s`;
-    $('#wien-peak').textContent = `${Math.round(A.wienPeak(temperature))} nm`;
-    $('#h-alpha-shift').textContent = `${A.dopplerWavelength(656.3, velocity).toFixed(2)} nm`;
-    $('#spectrum-class').textContent = LIZZ.language === 'en' ? (temperature < 3700 ? 'Orange-red' : temperature < 5200 ? 'Orange-yellow' : temperature < 6100 ? 'Yellow-white' : temperature < 7600 ? 'White' : 'Blue-white') : (temperature < 3700 ? '橙红色' : temperature < 5200 ? '橙黄色' : temperature < 6100 ? '黄白色' : temperature < 7600 ? '黄白至白色' : '蓝白色');
-    const c = $('#spectrum-canvas'); const ctx = c.getContext('2d'); if (!ctx) return;
-    ctx.fillStyle = '#05080e'; ctx.fillRect(0, 0, c.width, c.height);
-    for (let x = 0; x < c.width; x += 2) { const wavelength = 380 + x / c.width * 370; const rgb = wavelengthRGB(wavelength); const exponent = 1.4388e7 / (wavelength * temperature); const intensity = Math.min(1, 5 / Math.max(1, exponent)); const factor = .38 + .62 * intensity; ctx.fillStyle = `rgb(${rgb.map(value => Math.round(value * factor)).join(',')})`; ctx.fillRect(x, 42, 2, 175); }
-    [{ wave: 393.4, label: 'Ca II K' }, { wave: 396.8, label: 'Ca II H' }, { wave: 430.4, label: 'G band' }, { wave: 486.1, label: 'Hβ' }, { wave: 517.3, label: 'Mg I' }, { wave: 589.3, label: 'Na I' }, { wave: 656.3, label: 'Hα' }].forEach(line => { const observed = A.dopplerWavelength(line.wave, velocity); const x = (observed - 380) / 370 * c.width; if (x < 0 || x > c.width) return; ctx.fillStyle = 'rgba(0,0,0,.84)'; ctx.fillRect(x - 1.4, 42, 2.8, 175); ctx.fillStyle = '#d1d9e5'; ctx.font = '15px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(line.label, x, 246); });
+    setMetric('#wien-peak', A.wienPeak(temperature), value => `${Math.round(value)} nm`);
+    setMetric('#h-alpha-shift', A.dopplerWavelength(656.3, velocity), value => `${value.toFixed(2)} nm`);
+    const classification = LIZZ_LABS.spectralClassification(temperature);
+    $('#spectrum-class').textContent = `${classification.code} · ${LIZZ.language === 'en' ? classification.en : classification.zh}`;
+    renderSpectralBand(temperature);
+    const c = $('#spectrum-canvas');
+    const fitted = window.LIZZ_CANVAS?.fitCanvas(c, c?.clientHeight || 190);
+    if (!fitted) return;
+    const { context: ctx, width, height } = fitted;
+    const plotTop = 34;
+    const plotHeight = Math.max(80, height - 70);
+    ctx.fillStyle = '#05080e'; ctx.fillRect(0, 0, width, height);
+    for (let x = 0; x < width; x += 2) { const wavelength = 380 + x / width * 370; const rgb = wavelengthRGB(wavelength); const exponent = 1.4388e7 / (wavelength * temperature); const intensity = Math.min(1, 5 / Math.max(1, exponent)); const factor = .38 + .62 * intensity; ctx.fillStyle = `rgb(${rgb.map(value => Math.round(value * factor)).join(',')})`; ctx.fillRect(x, plotTop, 2, plotHeight); }
+    [{ wave: 393.4, label: 'Ca II K' }, { wave: 396.8, label: 'Ca II H' }, { wave: 430.4, label: 'G band' }, { wave: 486.1, label: 'Hβ' }, { wave: 517.3, label: 'Mg I' }, { wave: 589.3, label: 'Na I' }, { wave: 656.3, label: 'Hα' }].forEach(line => { const observed = A.dopplerWavelength(line.wave, velocity); const x = (observed - 380) / 370 * width; if (x < 0 || x > width) return; ctx.fillStyle = 'rgba(0,0,0,.84)'; ctx.fillRect(x - 1.4, plotTop, 2.8, plotHeight); ctx.fillStyle = '#d1d9e5'; ctx.font = `${width < 500 ? 10 : 13}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText(line.label, x, height - 10); });
     ctx.textAlign = 'left';
   }
   function updateEvolution() {
     const mass = Number($('#stellar-mass').value); const lifetime = A.mainSequenceLifetime(mass);
-    $('#mass-value').textContent = `${mass.toFixed(1)} M☉`; $('#lifetime-value').textContent = lifetime >= 1 ? choose(`约 ${formatNumber(lifetime)} 十亿年`, `≈ ${formatNumber(lifetime)} billion years`) : choose(`约 ${formatNumber(lifetime * 1000)} 百万年`, `≈ ${formatNumber(lifetime * 1000)} million years`);
+    $('#mass-value').textContent = `${mass.toFixed(1)} M☉`;
+    const lifetimeUnit = lifetime >= 1;
+    setMetric('#lifetime-value', lifetime, value => lifetimeUnit ? choose(`约 ${formatNumber(value)} 十亿年`, `≈ ${formatNumber(value)} billion years`) : choose(`约 ${formatNumber(value * 1000)} 百万年`, `≈ ${formatNumber(value * 1000)} million years`));
     const massive = mass >= 8;
     const nodes = massive ? (LIZZ.language === 'en' ? ['Molecular cloud', 'Protostar', 'Massive main sequence', 'Red supergiant', 'Core-collapse supernova', mass >= 20 ? 'Neutron star or black hole' : 'Neutron star'] : ['分子云', '原恒星', '大质量主序星', '红超巨星', '核心坍缩超新星', mass >= 20 ? '中子星或黑洞' : '中子星']) : (LIZZ.language === 'en' ? ['Molecular cloud', 'Protostar', 'Main sequence', 'Red giant', 'Planetary nebula', 'White dwarf'] : ['分子云', '原恒星', '主序星', '红巨星', '行星状星云', '白矮星']);
     $('#evolution-path').textContent = massive ? choose('大质量恒星典型路径', 'Typical massive-star path') : choose('低至中等质量恒星典型路径', 'Typical low- to intermediate-mass path');
@@ -456,7 +587,10 @@
   }
   function updateDistance() {
     const parallax = Number($('#parallax').value); const distance = A.parallaxDistance(parallax); const lightYears = distance * 3.26156;
-    $('#parallax-value').textContent = `${parallax} mas`; $('#distance-pc').textContent = `${formatNumber(distance)} pc`; $('#distance-ly').textContent = `${formatNumber(lightYears)} ${choose('光年', 'ly')}`; $('#light-time').textContent = `${formatNumber(lightYears)} ${choose('年', 'years')}`;
+    $('#parallax-value').textContent = `${parallax} mas`;
+    setMetric('#distance-pc', distance, value => `${formatNumber(value)} pc`);
+    setMetric('#distance-ly', lightYears, value => `${formatNumber(value)} ${choose('光年', 'ly')}`);
+    setMetric('#light-time', lightYears, value => `${formatNumber(value)} ${choose('年', 'years')}`);
   }
   function updateGravity() {
     const ratio = Number($('#mass-ratio').value); const eccentricity = Number($('#eccentricity').value); const radiusTwo = 1.55; const radiusOne = radiusTwo / ratio; const stage = $('#binary-stage');
@@ -466,19 +600,28 @@
   }
   function updateKepler() {
     const a = Number($('#orbit-distance').value); const mass = Number($('#orbit-mass').value); const period = A.keplerPeriod(a, mass);
-    $('#orbit-distance-value').textContent = `${a.toFixed(1)} AU`; $('#orbit-mass-value').textContent = `${mass.toFixed(1)} M☉`; $('#kepler-period').textContent = `${formatNumber(period)} ${choose('年', 'years')}`; $('#kepler-days').textContent = `${formatNumber(period * 365.25, 1)} ${choose('天', 'days')}`;
+    $('#orbit-distance-value').textContent = `${a.toFixed(1)} AU`; $('#orbit-mass-value').textContent = `${mass.toFixed(1)} M☉`;
+    setMetric('#kepler-period', period, value => `${formatNumber(value)} ${choose('年', 'years')}`);
+    setMetric('#kepler-days', period * 365.25, value => `${formatNumber(value, 1)} ${choose('天', 'days')}`);
     const orbitScale = Math.max(.35, Math.min(1, a / 10));
+    const orbitDuration = Math.max(3, Math.min(18, 4 + Math.log2(period + 1) * 2));
     $('#orbit-demo-planet').style.setProperty('--orbit-scale', orbitScale);
     $('#orbit-demo-planet').parentElement.style.setProperty('--orbit-scale', orbitScale);
+    $('#orbit-demo').style.setProperty('--orbit-duration', `${orbitDuration.toFixed(2)}s`);
   }
   function updateMagnitude() {
     const m = Number($('#apparent-mag').value); const mAbs = Number($('#absolute-mag').value); const d = A.distanceFromModulus(m, mAbs);
-    $('#apparent-mag-value').textContent = m.toFixed(1); $('#absolute-mag-value').textContent = mAbs.toFixed(1); $('#modulus-value').textContent = (m - mAbs).toFixed(1); $('#modulus-pc').textContent = `${formatNumber(d)} pc`; $('#modulus-ly').textContent = `${formatNumber(d * 3.26156)} ${choose('光年', 'ly')}`;
+    $('#apparent-mag-value').textContent = m.toFixed(1); $('#absolute-mag-value').textContent = mAbs.toFixed(1);
+    setMetric('#modulus-value', m - mAbs, value => value.toFixed(1));
+    setMetric('#modulus-pc', d, value => `${formatNumber(value)} pc`);
+    setMetric('#modulus-ly', d * 3.26156, value => `${formatNumber(value)} ${choose('光年', 'ly')}`);
     $('#distance-modulus-visual').style.setProperty('--distance-scale', Math.min(1, Math.max(.1, (m - mAbs + 2) / 25)));
   }
   function updateTelescope() {
     const aperture = Number($('#telescope-aperture').value);
-    $('#telescope-aperture-value').textContent = `${aperture} mm`; $('#light-grasp-value').textContent = `${formatNumber(A.lightGrasp(aperture))}×`; $('#resolution-value').textContent = `${A.dawesResolution(aperture).toFixed(2)}″`;
+    $('#telescope-aperture-value').textContent = `${aperture} mm`;
+    setMetric('#light-grasp-value', A.lightGrasp(aperture), value => `${formatNumber(value)}×`);
+    setMetric('#resolution-value', A.dawesResolution(aperture), value => `${value.toFixed(2)}″`);
     $('#telescope-visual').style.setProperty('--aperture-scale', aperture / 100);
   }
   function updateHR() {
@@ -486,7 +629,9 @@
     const logLuminosity = Number($('#hr-luminosity').value);
     const luminosity = 10 ** logLuminosity;
     $('#hr-temperature-value').textContent = `${formatNumber(temperature, 0)} K`;
-    $('#hr-luminosity-value').textContent = `${formatNumber(luminosity)} L☉`;
+    setMetric('#hr-luminosity-value', luminosity, value => `${formatNumber(value)} L☉`);
+    $('#hr-probe-help').textContent = choose('青色菱形是教学探针，空心圆是基准；拖动探针或点击图中空白处可改位置，方向键可微调。', 'The cyan diamond is the teaching probe and the hollow circle is baseline. Drag the probe or click the plot to move it; arrow keys fine-tune it.');
+    $('#hr-diagram').setAttribute('aria-label', choose(`赫罗图探针：${formatNumber(temperature, 0)} K，光度 ${formatNumber(luminosity)} 倍太阳。拖动或使用方向键调整。`, `H–R diagram probe: ${formatNumber(temperature, 0)} K, luminosity ${formatNumber(luminosity)} times the Sun. Drag or use arrow keys to adjust.`));
     renderHRDiagram(true);
   }
   const hrStars = [
@@ -498,21 +643,46 @@
     { id: 'sirius', name: '天狼星', nameEn: 'Sirius', temp: 9940, luminosity: 25 }, { id: 'sirius-b', name: '天狼星 B', nameEn: 'Sirius B', temp: 25000, luminosity: .026 },
     { id: 'altair', name: '牛郎星', nameEn: 'Altair', temp: 7550, luminosity: 10.6 }
   ];
+  const HR_PLOT = Object.freeze({ left: 92, right: 836, top: 40, bottom: 486, minTemp: 2500, maxTemp: 40000, minLogL: -3, maxLogL: 6 });
+  const hrXFor = temp => HR_PLOT.left + (Math.log10(HR_PLOT.maxTemp) - Math.log10(temp)) / (Math.log10(HR_PLOT.maxTemp) - Math.log10(HR_PLOT.minTemp)) * (HR_PLOT.right - HR_PLOT.left);
+  const hrYFor = lum => HR_PLOT.bottom - (Math.log10(lum) - HR_PLOT.minLogL) / (HR_PLOT.maxLogL - HR_PLOT.minLogL) * (HR_PLOT.bottom - HR_PLOT.top);
+  let hrDragging = false;
+  function hrPointFromEvent(event) {
+    const svg = $('#hr-diagram');
+    const matrix = svg?.getScreenCTM?.();
+    if (!svg || !matrix) return null;
+    const point = svg.createSVGPoint();
+    point.x = event.clientX; point.y = event.clientY;
+    const local = point.matrixTransform(matrix.inverse());
+    if (local.x < HR_PLOT.left || local.x > HR_PLOT.right || local.y < HR_PLOT.top || local.y > HR_PLOT.bottom) return null;
+    const fractionX = (local.x - HR_PLOT.left) / (HR_PLOT.right - HR_PLOT.left);
+    const fractionY = (local.y - HR_PLOT.top) / (HR_PLOT.bottom - HR_PLOT.top);
+    return {
+      temperature: 10 ** (Math.log10(HR_PLOT.maxTemp) - fractionX * (Math.log10(HR_PLOT.maxTemp) - Math.log10(HR_PLOT.minTemp))),
+      logLuminosity: HR_PLOT.maxLogL - fractionY * (HR_PLOT.maxLogL - HR_PLOT.minLogL)
+    };
+  }
+  function setHRProbe(temperature, logLuminosity) {
+    const nextTemperature = LIZZ_LABS.normalized(temperature, { min: HR_PLOT.minTemp, max: HR_PLOT.maxTemp, step: 100 });
+    const nextLogLuminosity = LIZZ_LABS.normalized(logLuminosity, { min: HR_PLOT.minLogL, max: HR_PLOT.maxLogL, step: .1 });
+    if (nextTemperature === null || nextLogLuminosity === null) return;
+    $('#hr-temperature').value = String(nextTemperature);
+    $('#hr-luminosity').value = String(nextLogLuminosity);
+    updateHR();
+  }
   function renderHRDiagram(showProbeDetail = false) {
     const svg = $('#hr-diagram');
-    const left = 92; const right = 836; const top = 40; const bottom = 486;
-    const xFor = temp => left + (Math.log10(40000) - Math.log10(temp)) / (Math.log10(40000) - Math.log10(2500)) * (right - left);
-    const yFor = lum => bottom - (Math.log10(lum) + 3) / 9 * (bottom - top);
-    const grid = [-2, 0, 2, 4, 6].map(exponent => { const y = yFor(10 ** exponent); return `<g><line x1="${left}" y1="${y}" x2="${right}" y2="${y}" stroke="#332940" stroke-width="1"/><text x="${left - 14}" y="${y + 4}" text-anchor="end" fill="#9b90aa" font-size="12">10^${exponent}</text></g>`; }).join('');
-    const verticals = [30000, 10000, 6000, 4000, 3000].map(temp => `<g><line x1="${xFor(temp)}" y1="${top}" x2="${xFor(temp)}" y2="${bottom}" stroke="#2b2238"/><text x="${xFor(temp)}" y="${bottom + 26}" text-anchor="middle" fill="#8d8299" font-size="11">${temp >= 10000 ? `${temp / 1000}k` : temp}</text></g>`).join('');
-    const sequence = `<path d="M${xFor(28000)},${yFor(60000)} L${xFor(10000)},${yFor(100)} L${xFor(6000)},${yFor(1.2)} L${xFor(3200)},${yFor(.02)}" fill="none" stroke="#6f5f8c" stroke-opacity=".35" stroke-width="14"/>`;
-    const occupied = [{ x: xFor(9000) - 30, y: yFor(30000) - 30, w: 120, h: 40 }, { x: left, y: bottom + 40, w: right - left, h: 48 }];
+    const { left, right, top, bottom } = HR_PLOT;
+    const grid = [-2, 0, 2, 4, 6].map(exponent => { const y = hrYFor(10 ** exponent); return `<g><line x1="${left}" y1="${y}" x2="${right}" y2="${y}" stroke="#332940" stroke-width="1"/><text x="${left - 14}" y="${y + 4}" text-anchor="end" fill="#9b90aa" font-size="12">10^${exponent}</text></g>`; }).join('');
+    const verticals = [30000, 10000, 6000, 4000, 3000].map(temp => `<g><line x1="${hrXFor(temp)}" y1="${top}" x2="${hrXFor(temp)}" y2="${bottom}" stroke="#2b2238"/><text x="${hrXFor(temp)}" y="${bottom + 26}" text-anchor="middle" fill="#8d8299" font-size="11">${temp >= 10000 ? `${temp / 1000}k` : temp}</text></g>`).join('');
+    const sequence = `<path d="M${hrXFor(28000)},${hrYFor(60000)} L${hrXFor(10000)},${hrYFor(100)} L${hrXFor(6000)},${hrYFor(1.2)} L${hrXFor(3200)},${hrYFor(.02)}" fill="none" stroke="#6f5f8c" stroke-opacity=".35" stroke-width="14"/>`;
+    const occupied = [{ x: hrXFor(9000) - 30, y: hrYFor(30000) - 30, w: 120, h: 40 }, { x: left, y: bottom + 40, w: right - left, h: 48 }];
     const overlaps = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
     const candidates = [[16, -12, 'start'], [-16, -12, 'end'], [0, -24, 'middle'], [0, 24, 'middle'], [18, 20, 'start'], [-18, 20, 'end'], [22, 0, 'start'], [-22, 0, 'end']];
     const labels = [];
-    const ordered = [...hrStars].sort((a, b) => yFor(a.luminosity) - yFor(b.luminosity));
+    const ordered = [...hrStars].sort((a, b) => hrYFor(a.luminosity) - hrYFor(b.luminosity));
     const marks = ordered.map(star => {
-      const x = xFor(star.temp); const y = yFor(star.luminosity); const text = pick(star, 'name'); const width = Math.max(34, text.length * 14 + 8); const height = 20;
+      const x = hrXFor(star.temp); const y = hrYFor(star.luminosity); const text = pick(star, 'name'); const width = Math.max(34, text.length * 14 + 8); const height = 20;
       let chosen = null;
       for (const [dx, dy, anchor] of candidates) {
         const box = { x: anchor === 'start' ? x + dx : anchor === 'end' ? x + dx - width : x + dx - width / 2, y: y + dy - 15, w: width, h: height };
@@ -530,11 +700,11 @@
     const probeTemperature = Number($('#hr-temperature').value);
     const probeLogLuminosity = Number($('#hr-luminosity').value);
     const probeLuminosity = 10 ** probeLogLuminosity;
-    const probeX = xFor(probeTemperature); const probeY = yFor(probeLuminosity);
+    const probeX = hrXFor(probeTemperature); const probeY = hrYFor(probeLuminosity);
     const baseline = LIZZ_LABS.baselineValues('hr');
-    const baselineX = xFor(baseline['hr-temperature']); const baselineY = yFor(10 ** baseline['hr-luminosity']);
+    const baselineX = hrXFor(baseline['hr-temperature']); const baselineY = hrYFor(10 ** baseline['hr-luminosity']);
     const probeMarker = `<g class="hr-probe-marker" aria-hidden="true"><circle cx="${baselineX}" cy="${baselineY}" r="8" fill="none" stroke="#8d8299" stroke-width="1.2" stroke-dasharray="2 2"/><path d="M${probeX} ${probeY - 8} L${probeX + 8} ${probeY} L${probeX} ${probeY + 8} L${probeX - 8} ${probeY} Z" fill="#78d6ca" stroke="#061016" stroke-width="1.5"/><title>${choose('教学探针', 'Teaching probe')} · ${formatNumber(probeTemperature, 0)} K · ${formatNumber(probeLuminosity)} L☉</title></g>`;
-    svg.innerHTML = `${grid}${verticals}${sequence}<line x1="${left}" y1="${top}" x2="${left}" y2="${bottom}" stroke="#675b78"/><line x1="${left}" y1="${bottom}" x2="${right}" y2="${bottom}" stroke="#675b78"/><text x="${xFor(22000)}" y="${yFor(140000)}" fill="#7d6e94" font-size="12" transform="rotate(18 ${xFor(22000)} ${yFor(140000)})">${choose('主序带', 'Main sequence')}</text>${dots}${probeMarker}${labels.join('')}<text x="${(left + right) / 2}" y="${bottom + 50}" text-anchor="middle" fill="#9b90aa" font-size="13">${choose('表面温度（K）· 左热右冷', 'Surface temperature (K) · hot left, cool right')}</text><text x="26" y="${(top + bottom) / 2}" text-anchor="middle" fill="#9b90aa" font-size="12" transform="rotate(-90 26 ${(top + bottom) / 2})">${choose('光度（太阳 = 1）', 'Luminosity (Sun = 1)')}</text>`;
+    svg.innerHTML = `${grid}${verticals}${sequence}<line x1="${left}" y1="${top}" x2="${left}" y2="${bottom}" stroke="#675b78"/><line x1="${left}" y1="${bottom}" x2="${right}" y2="${bottom}" stroke="#675b78"/><text x="${hrXFor(22000)}" y="${hrYFor(140000)}" fill="#7d6e94" font-size="12" transform="rotate(18 ${hrXFor(22000)} ${hrYFor(140000)})">${choose('主序带', 'Main sequence')}</text>${dots}${probeMarker}${labels.join('')}<text x="${(left + right) / 2}" y="${bottom + 50}" text-anchor="middle" fill="#9b90aa" font-size="13">${choose('表面温度（K）· 左热右冷', 'Surface temperature (K) · hot left, cool right')}</text><text x="26" y="${(top + bottom) / 2}" text-anchor="middle" fill="#9b90aa" font-size="12" transform="rotate(-90 26 ${(top + bottom) / 2})">${choose('光度（太阳 = 1）', 'Luminosity (Sun = 1)')}</text>`;
     $$('.hr-star', svg).forEach(node => { const activate = () => { const star = byId(hrStars, node.dataset.hrStar); const linked = byId(DATA.stars, star.id); $('#hr-detail').innerHTML = `<p class="mini-label">SELECTED STAR</p><h4>${pick(star, 'name')}</h4><strong>${formatNumber(star.temp)} K</strong><p>${choose(`光度约为太阳的 ${formatNumber(star.luminosity)} 倍。`, `Luminosity is about ${formatNumber(star.luminosity)} times the Sun’s.`)}</p>${linked ? `<button class="text-button" data-open-star="${star.id}">${choose('打开恒星档案', 'Open star profile')}</button>` : `<p class="fine-print">${choose('代表值用于分区示意，未收录独立恒星档案。', 'Representative values illustrate this region; no separate star profile is included.')}</p>`}`; }; node.addEventListener('click', activate); node.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); activate(); } }); });
     if (showProbeDetail) {
       $('#hr-detail').innerHTML = `<p class="mini-label">TEACHING PROBE</p><h4>${choose('当前教学探针', 'Current teaching probe')}</h4><strong>${formatNumber(probeTemperature, 0)} K · ${formatNumber(probeLuminosity)} L☉</strong><p>${choose(`光度对数值 log₁₀(L/L☉) = ${probeLogLuminosity.toFixed(1)}。此点由输入生成，不是真实恒星档案。`, `log₁₀(L/L☉) = ${probeLogLuminosity.toFixed(1)}. This point is generated from the inputs; it is not a real star profile.`)}</p>`;
@@ -568,19 +738,70 @@
       ? `<p class="mini-label">${review ? 'REVIEW FIRST' : 'NEXT SMALL STEP'}</p><h4>${review ? choose('先回到错题所在的课', 'Return to the lesson with missed questions') : choose('从下一小节继续', 'Continue with the next small step')}</h4><p>${escapeHTML(`${next.id} · ${pick(next, 'title')}`)}</p><button class="button button-primary" type="button" data-open-lesson="${next.id}">${review ? choose('复习并重做测验', 'Review and retry the quiz') : choose('打开这一课', 'Open this lesson')}</button>`
       : `<p class="mini-label">PATH COMPLETE</p><h4>${choose('本路线课程已全部完成', 'All lessons in this path are complete')}</h4><p>${choose('用观测护照记录独立应用，或切换到另一条路线。', 'Record independent application in your observing passport or choose another path.')}</p>`;
   }
+  function evidenceLibrary() {
+    const observations = readStore('observations', []).map(item => ({
+      id: String(item.id), kind: 'observation', title: `${item.date} · ${item.target}`, abilityIds: item.abilityIds || []
+    }));
+    const targets = readStore('targets', []).map(item => ({
+      id: String(item.id), kind: 'target', title: item.name, abilityIds: []
+    }));
+    const photoPlans = readStore('photoPlans', []).map(item => {
+      const guide = byId(DATA.photographyGuides, item.guideId);
+      return { id: String(item.id), kind: 'photo', title: guide ? pick(guide, 'title') : item.guideId, abilityIds: [] };
+    });
+    return [...observations, ...targets, ...photoPlans];
+  }
+  function evidenceKindLabel(kind) {
+    return kind === 'observation' ? choose('观测', 'Observation') : kind === 'target' ? choose('目标计划', 'Target plan') : choose('摄影计划', 'Photo plan');
+  }
+  function renderPassportSuggestion() {
+    const node = $('#passport-suggestion');
+    if (!node) return;
+    const suggestion = state.passportSuggestion;
+    if (!suggestion) { node.innerHTML = ''; node.hidden = true; return; }
+    const skills = (suggestion.abilityIds || []).map(id => byId(DATA.learningMap.passportSkills, id)).filter(Boolean);
+    node.hidden = false;
+    node.innerHTML = `<div class="passport-suggestion"><div><p class="mini-label">NEXT SELF-ASSESSMENT</p><strong>${escapeHTML(suggestion.title)}</strong><p>${escapeHTML(suggestion.description)}</p><div class="related-chips">${skills.map(skill => `<button type="button" data-focus-ability="${escapeHTML(skill.id)}">${escapeHTML(pick(skill, 'name'))}</button>`).join('')}</div></div><div class="passport-suggestion-actions">${suggestion.evidenceId ? `<button class="text-button" type="button" data-review-evidence="${escapeHTML(suggestion.evidenceId)}">${choose('复核刚保存的证据', 'Review the saved evidence')}</button>` : ''}<button class="text-button" type="button" data-dismiss-passport-suggestion>${choose('知道了', 'Dismiss')}</button></div></div>`;
+  }
   function renderPassport() {
     const records = readStore('abilities', []);
-    const observations = readStore('observations', []);
+    const evidence = evidenceLibrary();
     const skills = DATA.learningMap.passportSkills || [];
     $('#passport-summary').textContent = choose(`${records.filter(item => item.level > 0).length} / ${skills.length} 项已自评`, `${records.filter(item => item.level > 0).length} / ${skills.length} self-assessed`);
+    $('#passport-evidence-options').innerHTML = evidence.map(item => `<option value="${escapeHTML(item.id)}">${escapeHTML(`${evidenceKindLabel(item.kind)} · ${item.title}`)}</option>`).join('');
     $('#passport-grid').innerHTML = skills.length ? skills.map(skill => {
       const record = byId(records, skill.id);
       const level = record?.level || 0;
       const descriptor = skill.levels.find(item => item.level === level);
       const descriptorId = `passport-${skill.id}-descriptor`;
-      const linked = observations.filter(item => item.abilityIds?.includes(skill.id) || record?.evidenceIds?.includes(String(item.id))).slice(0, 3);
-      return `<article class="passport-skill"><div class="passport-skill-heading"><span>${choose('能力护照', 'Passport')} · ${level} / 4</span><h4>${escapeHTML(pick(skill, 'name'))}</h4><p>${escapeHTML(pick(skill, 'description'))}</p></div><div class="ability-levels" role="group" aria-label="${escapeHTML(pick(skill, 'name'))} ${choose('自评等级', 'self-assessment level')}" aria-describedby="${descriptorId}">${[0, 1, 2, 3, 4].map(value => `<button type="button" class="${level === value ? 'active' : ''}" aria-pressed="${level === value}" data-ability-skill="${skill.id}" data-ability-level="${value}" aria-label="${choose('等级', 'Level')} ${value}">${value}</button>`).join('')}</div><p class="passport-descriptor" id="${descriptorId}" aria-live="polite">${descriptor ? `<strong>${escapeHTML(pick(descriptor, 'name'))}</strong> · ${escapeHTML(pick(descriptor, 'description'))}` : choose('尚未自评。选择等级后会显示对应的行为描述。', 'Not self-assessed. Choose a level to see its behavioural description.')}</p><label class="passport-evidence">${choose('证据编号（观测或计划 ID，可留空）', 'Evidence IDs (observation or plan IDs; optional)')}<input type="text" value="${escapeHTML((record?.evidenceIds || []).join(', '))}" data-ability-evidence="${skill.id}" placeholder="observation-1, plan-2" maxlength="500" autocomplete="off" spellcheck="false"></label>${linked.length ? `<div class="passport-linked-evidence"><span>${choose('关联观测记录', 'Linked observations')}</span>${linked.map(item => `<button class="text-button" type="button" data-review-observation="${escapeHTML(item.id)}">${escapeHTML(item.date)} · ${escapeHTML(item.target)}</button>`).join('')}</div>` : ''}<p class="fine-print">${choose('自评不是能力认证；只有可复核的记录才应列为证据。', 'Self-assessment is not certification; list only evidence that can be checked.')}</p></article>`;
+      const evidenceIds = new Set(record?.evidenceIds || []);
+      const linked = evidence.filter(item => evidenceIds.has(item.id) || item.abilityIds.includes(skill.id)).slice(0, 3);
+      const unresolved = [...evidenceIds].filter(id => !evidence.some(item => item.id === id));
+      return `<article class="passport-skill" data-passport-skill="${escapeHTML(skill.id)}"><div class="passport-skill-heading"><span>${choose('能力护照', 'Passport')} · ${level} / 4</span><h4>${escapeHTML(pick(skill, 'name'))}</h4><p>${escapeHTML(pick(skill, 'description'))}</p></div><div class="ability-levels" role="group" aria-label="${escapeHTML(pick(skill, 'name'))} ${choose('自评等级', 'self-assessment level')}" aria-describedby="${descriptorId}">${[0, 1, 2, 3, 4].map(value => `<button type="button" class="${level === value ? 'active' : ''}" aria-pressed="${level === value}" data-ability-skill="${skill.id}" data-ability-level="${value}" aria-label="${choose('等级', 'Level')} ${value}">${value}</button>`).join('')}</div><p class="passport-descriptor" id="${descriptorId}" aria-live="polite">${descriptor ? `<strong>${escapeHTML(pick(descriptor, 'name'))}</strong> · ${escapeHTML(pick(descriptor, 'description'))}` : choose('尚未自评。选择等级后会显示对应的行为描述。', 'Not self-assessed. Choose a level to see its behavioural description.')}</p><label class="passport-evidence">${choose('证据编号（观测、目标计划或摄影计划 ID）', 'Evidence IDs (observation, target-plan or photo-plan IDs)')}<input type="text" value="${escapeHTML((record?.evidenceIds || []).join(', '))}" list="passport-evidence-options" data-ability-evidence="${skill.id}" placeholder="observation-1, target-2" maxlength="500" autocomplete="off" spellcheck="false"></label>${linked.length ? `<div class="passport-linked-evidence"><span>${choose('可复核证据', 'Checkable evidence')}</span>${linked.map(item => `<button class="text-button" type="button" data-review-evidence="${escapeHTML(item.id)}">${escapeHTML(evidenceKindLabel(item.kind))} · ${escapeHTML(item.title)}</button>`).join('')}</div>` : ''}${unresolved.length ? `<p class="passport-missing-evidence">${choose('未找到记录（可能已删除）：', 'Records not found (possibly deleted): ')}${escapeHTML(unresolved.join(', '))}</p>` : ''}<p class="fine-print">${choose('自评不是能力认证；只有可复核的记录才应列为证据。先关联证据不会自动升级。', 'Self-assessment is not certification; list only evidence that can be checked. Linking evidence never upgrades a level automatically.')}</p></article>`;
     }).join('') : emptyContent();
+    renderPassportSuggestion();
+  }
+  function focusPassportAbility(skillId) {
+    const card = $(`[data-passport-skill="${CSS.escape(skillId)}"]`);
+    if (!card) return;
+    section('learning');
+    card.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+    const active = $('[aria-pressed="true"]', card) || $('[data-ability-level]', card);
+    active?.focus({ preventScroll: true });
+  }
+  function reviewEvidence(id) {
+    let record = $(`[data-observation-id="${CSS.escape(id)}"]`);
+    if (!record) record = $(`[data-target-record="${CSS.escape(id)}"]`);
+    if (!record) record = $(`[data-photo-plan-record="${CSS.escape(id)}"]`);
+    if (!record) {
+      LIZZ_OBSERVING_KIT?.refresh?.();
+      LIZZ_PHOTO_WORKFLOW?.render?.();
+      record = $(`[data-observation-id="${CSS.escape(id)}"]`) || $(`[data-target-record="${CSS.escape(id)}"]`) || $(`[data-photo-plan-record="${CSS.escape(id)}"]`);
+    }
+    if (!record) { toast(choose('未找到这条证据记录；它可能已被删除。', 'Evidence record not found; it may have been deleted.')); return; }
+    section('observatory');
+    record.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+    record.focus({ preventScroll: true });
   }
   function setAbilityLevel(skillId, level) {
     if (!byId(DATA.learningMap.passportSkills, skillId) || !Number.isInteger(level) || level < 0 || level > 4) return;
@@ -595,12 +816,17 @@
     }
   }
   function saveAbilityEvidence(skillId, value) {
+    if (!byId(DATA.learningMap.passportSkills, skillId)) return;
     const records = readStore('abilities', []);
     const existing = byId(records, skillId);
-    if (!existing) { toast(choose('请先选择自评等级，再添加证据。', 'Choose a self-assessment level before adding evidence.')); renderPassport(); return; }
     const evidenceIds = [...new Set(value.split(/[,，\s]+/).map(item => item.trim()).filter(Boolean))].slice(0, 50);
-    const updated = records.map(item => item.id === skillId ? { ...item, evidenceIds, updatedAt: new Date().toISOString() } : item);
-    if (writeStore('abilities', updated)) toast(choose('证据编号已更新。', 'Evidence IDs updated.'));
+    if (!existing && !evidenceIds.length) { renderPassport(); return; }
+    const next = { id: skillId, level: existing?.level || 0, evidenceIds, updatedAt: new Date().toISOString() };
+    const updated = existing ? records.map(item => item.id === skillId ? next : item) : [...records, next];
+    if (writeStore('abilities', updated)) {
+      renderPassport();
+      toast(choose(existing ? '证据编号已更新。' : '证据已关联；该能力仍为 0 级，等待你自行评估。', existing ? 'Evidence IDs updated.' : 'Evidence linked; this ability remains level 0 until you self-assess it.'));
+    }
   }
   function renderLabConnections(id) {
     const copy = $(`#lab-${id} .lab-copy`);
@@ -660,13 +886,38 @@
     renderLessons();
     section('lesson-detail');
   }
+  function lessonPassportAbilities(lesson) {
+    const ids = new Set();
+    (lesson.labIds || []).forEach(labId => {
+      const map = DATA.learningMap.labAbilities.find(item => item.labId === labId);
+      (map?.abilityIds || []).forEach(id => ids.add(id));
+    });
+    const text = `${pick(lesson, 'summary')} ${pick(lesson, 'task')}`;
+    if (/观测|记录|测量|拍摄|辨认|定位|误差|数据/.test(text)) ids.add('observation-recording');
+    if (/测量|误差|不确定度|统计/.test(text)) ids.add('measurement-analysis');
+    if (/拍摄|摄影|曝光|叠加/.test(text)) ids.add('imaging-decisions');
+    if (/辨认|定位|星群|星座/.test(text)) ids.add('celestial-location');
+    if (/证据|复核|解释|模型|假设/.test(text)) ids.add('evidence-reasoning');
+    if (lesson.id === 'L41') ['measurement-analysis', 'observation-recording', 'evidence-reasoning'].forEach(id => ids.add(id));
+    if (lesson.id === 'L52') ['evidence-reasoning', 'observation-recording'].forEach(id => ids.add(id));
+    if (!ids.size) ids.add('observation-recording');
+    return [...ids];
+  }
   function toggleLessonComplete(id) {
+    const lesson = byId(DATA.lessons, id);
     const next = new Set(state.progress);
     if (next.has(id)) next.delete(id); else next.add(id);
     if (!writeStore('lizzstar-progress', [...next])) return;
     state.progress = next;
+    if (lesson && state.progress.has(id)) {
+      state.passportSuggestion = {
+        title: choose(`${id} 已完成：用实践检查能力`, `${id} complete: check the ability in practice`),
+        description: choose('完成课程不等于已经掌握。打开下方护照，根据实际表现自行评估；也可以先保存一条观测证据。', 'Finishing a lesson is not mastery. Use the passport to self-assess actual performance, or save an observation as evidence first.'),
+        abilityIds: lessonPassportAbilities(lesson)
+      };
+    }
     toast(state.progress.has(id) ? choose('本课已标记完成。', 'Lesson marked complete.') : choose('已撤销完成标记。', 'Completion removed.'));
-    renderLessons(); renderPersonal();
+    renderLessons(); renderPersonal(); renderPassport();
     if (state.selectedLesson === id) {
       const button = $(`#lesson-detail [data-complete-lesson="${id}"]`);
       if (button) { button.textContent = state.progress.has(id) ? choose('已完成 · 点击撤销', 'Completed · undo') : choose('标记本课完成', 'Mark lesson complete'); button.classList.toggle('button-primary', !state.progress.has(id)); button.classList.toggle('button-ghost', state.progress.has(id)); }
@@ -759,9 +1010,119 @@
     showDialog(`${dialogHeader(pick(item, 'kicker'), pick(item, 'title'), choose('跨学科专题 · LIZZSTAR', 'INTERDISCIPLINARY FIELD NOTES · LIZZSTAR'))}<p class="topic-reading-lead">${escapeHTML(pick(item, 'summary'))}</p><article class="topic-reading">${sections}</article>${dialogSection(choose('核心要点', 'Key takeaways'), `<ol class="topic-takeaways">${(LIZZ.language === 'en' && item.takeawaysEn ? item.takeawaysEn : item.takeaways || []).map(value => `<li>${escapeHTML(value)}</li>`).join('')}</ol>`)}${dialogSection(choose('适用边界与未覆盖内容', 'Scope and limitations'), `<p class="topic-limitations">${escapeHTML(pick(item, 'limitations'))}</p>`)}${dialogSection(choose('资料来源', 'Sources for further reading'), `<ul class="topic-sources">${(item.sources || []).map(source => `<li>${escapeHTML(source)}</li>`).join('')}</ul>`)}<p class="fine-print">${choose('来源用于继续阅读，不代表实时数据；本文不替代原始研究、专业测量或现场安全判断。', 'Sources support further reading, not live data. This topic does not replace original research, professional measurement or on-site safety judgement.')}</p>`, true);
   }
 
+  function deepSkySchematic(item, index = 0) {
+    const uid = `ds-${String(item.id).replace(/[^a-z0-9_-]/gi, '')}-${index}`;
+    let seed = [...String(item.id)].reduce((total, char) => total + char.charCodeAt(0), 17);
+    const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    const backgroundStars = Array.from({ length: 30 }, () => `<circle cx="${(random() * 400).toFixed(1)}" cy="${(random() * 300).toFixed(1)}" r="${(.45 + random() * .8).toFixed(2)}" fill="#dce7ff" opacity="${(.18 + random() * .5).toFixed(2)}"/>`).join('');
+    const type = `${item.type || ''} ${item.typeEn || ''}`.toLowerCase();
+    let subject = '';
+    if (/球状|globular/.test(type)) {
+      const dots = Array.from({ length: 90 }, () => {
+        const angle = random() * Math.PI * 2; const radius = Math.sqrt(random()) * 78;
+        return `<circle cx="${(200 + Math.cos(angle) * radius).toFixed(1)}" cy="${(145 + Math.sin(angle) * radius * .82).toFixed(1)}" r="${(.5 + random() * 1.2).toFixed(2)}" fill="#fff0d7" opacity="${(.35 + random() * .6).toFixed(2)}"/>`;
+      }).join('');
+      subject = `<circle cx="200" cy="145" r="92" fill="url(#${uid}-core)"/><circle cx="200" cy="145" r="66" fill="none" stroke="#f4d9a6" stroke-opacity=".16"/>${dots}`;
+    } else if (/行星状|planetary/.test(type)) {
+      subject = `<ellipse cx="200" cy="145" rx="83" ry="58" fill="none" stroke="url(#${uid}-ring)" stroke-width="18" opacity=".72"/><ellipse cx="200" cy="145" rx="48" ry="33" fill="none" stroke="#9fd8d1" stroke-width="5" opacity=".45"/><circle cx="200" cy="145" r="7" fill="#e9fbff"/><circle cx="200" cy="145" r="17" fill="#9fd8d1" opacity=".14"/>`;
+    } else if (/疏散|open cluster|星团对/.test(type)) {
+      const cluster = (cx, cy, count) => Array.from({ length: count }, () => {
+        const angle = random() * Math.PI * 2; const radius = Math.sqrt(random()) * 58;
+        return `<circle cx="${(cx + Math.cos(angle) * radius).toFixed(1)}" cy="${(cy + Math.sin(angle) * radius * .72).toFixed(1)}" r="${(.8 + random() * 2).toFixed(2)}" fill="#dce7ff" opacity="${(.55 + random() * .45).toFixed(2)}"/>`;
+      }).join('');
+      subject = /星团对|double cluster/.test(type)
+        ? `<ellipse cx="145" cy="145" rx="78" ry="66" fill="url(#${uid}-core)" opacity=".45"/>${cluster(145, 145, 42)}<ellipse cx="255" cy="145" rx="78" ry="66" fill="url(#${uid}-core)" opacity=".45"/>${cluster(255, 145, 42)}`
+        : `<ellipse cx="200" cy="145" rx="105" ry="82" fill="url(#${uid}-core)" opacity=".35"/>${cluster(200, 145, 34)}`;
+    } else if (/星系|galaxy/.test(type)) {
+      subject = `<g transform="rotate(${index % 2 ? 18 : -17} 200 150)"><ellipse cx="200" cy="150" rx="154" ry="49" fill="url(#${uid}-galaxy)"/><ellipse cx="200" cy="150" rx="105" ry="18" fill="none" stroke="#d9c0d5" stroke-opacity=".22" stroke-width="7"/><path d="M62 157Q200 112 338 151" fill="none" stroke="#21192d" stroke-width="7" opacity=".8"/><ellipse cx="200" cy="150" rx="30" ry="19" fill="#ffe7c6" opacity=".72"/></g>`;
+    } else {
+      subject = `<ellipse cx="190" cy="150" rx="145" ry="95" fill="url(#${uid}-cloud)" filter="url(#${uid}-blur)"/><path d="M55 206Q145 58 248 132T352 78" fill="none" stroke="#b9ade8" stroke-opacity=".3" stroke-width="24" filter="url(#${uid}-blur)"/><path d="M90 188Q168 106 232 158T325 116" fill="none" stroke="#8fd3c7" stroke-opacity=".18" stroke-width="13" filter="url(#${uid}-blur)"/>`;
+    }
+    return `<svg class="deep-sky-visual" viewBox="0 0 400 300" role="img" aria-label="${escapeHTML(choose(`${pick(item, 'name')}的科学示意，非真实观测照片`, `Scientific schematic of ${pick(item, 'name')}, not an observing photograph`))}"><defs><radialGradient id="${uid}-core"><stop stop-color="#fff0d7" stop-opacity=".85"/><stop offset=".18" stop-color="#edc59c" stop-opacity=".45"/><stop offset="1" stop-color="#111022" stop-opacity="0"/></radialGradient><radialGradient id="${uid}-cloud"><stop stop-color="#edc59c" stop-opacity=".58"/><stop offset=".38" stop-color="#a985bb" stop-opacity=".4"/><stop offset="1" stop-color="#111022" stop-opacity="0"/></radialGradient><radialGradient id="${uid}-galaxy"><stop stop-color="#fff0d7"/><stop offset=".12" stop-color="#edc59c" stop-opacity=".8"/><stop offset=".5" stop-color="#b9ade8" stop-opacity=".3"/><stop offset="1" stop-color="#111022" stop-opacity="0"/></radialGradient><linearGradient id="${uid}-ring"><stop stop-color="#7cd4c9"/><stop offset=".5" stop-color="#d7e5ff"/><stop offset="1" stop-color="#b9ade8"/></linearGradient><filter id="${uid}-blur"><feGaussianBlur stdDeviation="16"/></filter></defs><rect width="400" height="300" fill="#0d0c1c"/>${backgroundStars}${subject}<text x="20" y="278" fill="#a89bb9" font-size="10">${escapeHTML(choose('科学示意 · 非实拍 · 非精确结构图', 'SCHEMATIC · NOT A PHOTOGRAPH · NOT TO SCALE'))}</text></svg>`;
+  }
+  function deepSkyWindowData() {
+    let input = null;
+    try { input = window.LIZZ_SKY?.getInput?.(); } catch (_) { input = null; }
+    const valid = input && Number.isFinite(input.latitude) && Number.isFinite(input.longitude) && input.date instanceof Date && !Number.isNaN(input.date.getTime());
+    if (!valid || !window.LIZZSTAR_EPHEMERIS) return { input: null, current: new Map(), tonight: new Map() };
+    try {
+      const current = window.LIZZSTAR_EPHEMERIS.queryTargets(DATA, {
+        latitude: input.latitude, longitude: input.longitude, targetTypes: ['deep-sky'],
+        minimumAltitude: -90, maxMagnitude: 30, targetLimit: 100
+      }, input.date);
+      const tonight = window.LIZZSTAR_EPHEMERIS.tonightTargets(DATA, {
+        latitude: input.latitude, longitude: input.longitude, targetTypes: ['deep-sky'],
+        minimumAltitude: 10, maxMagnitude: 30, targetLimit: 20, maxSunAltitude: -6
+      }, input.date);
+      return {
+        input,
+        current: new Map(current.targets.map(item => [item.id, item])),
+        tonight: new Map(tonight.deepSky.map(item => [item.id, item]))
+      };
+    } catch (_) {
+      return { input, current: new Map(), tonight: new Map() };
+    }
+  }
+  function deepSkyWindowText(item, data) {
+    if (!data.input) return choose('在星空表单设置时间与坐标后计算', 'Set a time and coordinates in the sky form');
+    const current = data.current.get(item.id);
+    const tonight = data.tonight.get(item.id);
+    const parts = [];
+    if (current) parts.push(current.aboveHorizon
+      ? choose(`此刻高度 ${formatNumber(current.altitude, 1)}° · 方位 ${formatNumber(current.azimuth, 0)}°`, `Now ${formatNumber(current.altitude, 1)}° alt · ${formatNumber(current.azimuth, 0)}° az`)
+      : choose('此刻在地平线下', 'Below the horizon now'));
+    if (tonight) parts.push(choose(`今夜最佳近似 ${momentText(tonight.bestTime)} · 最高 ${formatNumber(tonight.bestAltitude, 0)}°`, `Tonight near ${momentText(tonight.bestTime)} · max ${formatNumber(tonight.bestAltitude, 0)}°`));
+    else parts.push(choose('今夜暗夜窗口内未达到 10°', 'Does not reach 10° in tonight’s dark window'));
+    return parts.join(' · ');
+  }
+  function renderDeepSky() {
+    const container = $('#deep-sky-grid');
+    if (!container) return;
+    const windows = deepSkyWindowData();
+    container.innerHTML = DATA.deepSky.length ? DATA.deepSky.map((item, index) => `<article class="deep-sky-card">${deepSkySchematic(item, index)}<div><span class="tag">${escapeHTML(pick(item, 'type'))}</span><h4>${escapeHTML(pick(item, 'name'))} <small>${escapeHTML(item.id)}</small></h4><p>${escapeHTML(pick(item, 'summary') || pick(item, 'finding'))}</p><div class="deep-sky-difficulty"><article><span>${escapeHTML(choose('肉眼', 'Naked eye'))}</span><strong>${escapeHTML(pick(item, 'nakedEye'))}</strong></article><article><span>${escapeHTML(choose('器材下限', 'Minimum equipment'))}</span><strong>${escapeHTML(pick(item, 'equipment'))}</strong></article><article><span>${escapeHTML(choose('当前观察窗口', 'Observing window'))}</span><strong>${escapeHTML(deepSkyWindowText(item, windows))}</strong></article></div><p class="fine-print">${escapeHTML(choose('本地近似计算，非精密星历/导航用途；窗口不计天气、光害与地形。', 'Local approximation, not a precision ephemeris or for navigation; weather, skyglow and terrain are excluded.'))}</p><button class="text-button" data-open-deepsky="${escapeHTML(item.id)}" type="button">${escapeHTML(choose('阅读深空档案', 'Open deep-sky profile'))} ↗</button></div></article>`).join('') : emptyContent();
+  }
+
   function openDeepSkyDialog(id) {
     const item = byId(DATA.deepSky, id); if (!item) return;
-    showDialog(`${dialogHeader(pick(item, 'type'), pick(item, 'name'), 'DEEP-SKY FIELD NOTES')}<div class="term-simple">${escapeHTML(pick(item, 'summary'))}</div>${dialogSection(choose('它是什么', 'What it is'), `<p>${escapeHTML(pick(item, 'detail'))}</p>`)}${dialogSection(choose('如何观察', 'How to observe'), `<p>${escapeHTML(pick(item, 'observing'))}</p>`)}${dialogSection(choose('亲手拍摄', 'Photograph it yourself'), `<p>${choose('打开天文摄影学院，查看对应的选点、器材、曝光、叠加与后期教程。', 'Open the Astrophotography Academy for location, equipment, exposure, stacking and processing guidance.')}</p><button class="button button-ghost" data-photo="${id === 'M31' || id === 'M42' ? 'deep-sky' : 'milky-way'}" type="button">${choose('进入摄影学院', 'Open photography academy')}</button>`)}<p class="fine-print">${escapeHTML((item.sources || []).join(' · '))}</p>`);
+    const windows = deepSkyWindowData();
+    const summary = pick(item, 'summary') || pick(item, 'finding') || choose('本地深空教学目录目标。', 'Target in the local deep-sky teaching catalogue.');
+    const detail = pick(item, 'detail') || choose(`${pick(item, 'type')}，目录视星等 ${formatNumber(item.magnitude, 1)}，视大小 ${pick(item, 'apparentSize')}。`, `${pick(item, 'type')}; catalogue magnitude ${formatNumber(item.magnitude, 1)} and apparent size ${pick(item, 'apparentSize')}.`);
+    const observing = pick(item, 'observing') || pick(item, 'finding') || choose('先确认目标高度、月相与当地遮挡，再选择低倍或宽视野寻找。', 'Confirm altitude, Moon phase and local obstruction, then begin with low power or a wide field.');
+    const windowText = deepSkyWindowText(item, windows);
+    showDialog(`${dialogHeader(pick(item, 'type'), pick(item, 'name'), `${item.id} · DEEP-SKY FIELD NOTES`)}${deepSkySchematic(item, DATA.deepSky.indexOf(item))}<div class="term-simple">${escapeHTML(summary)}</div><div class="dialog-stats"><div><span>${choose('肉眼难度', 'Naked-eye difficulty')}</span><strong>${escapeHTML(pick(item, 'nakedEye'))}</strong></div><div><span>${choose('器材下限', 'Minimum equipment')}</span><strong>${escapeHTML(pick(item, 'equipment'))}</strong></div><div><span>${choose('当前观察窗口', 'Observing window')}</span><strong>${escapeHTML(windowText)}</strong></div></div>${dialogSection(choose('它是什么', 'What it is'), `<p>${escapeHTML(detail)}</p>`)}${dialogSection(choose('如何观察', 'How to observe'), `<p>${escapeHTML(observing)}</p>`)}${dialogSection(choose('亲手拍摄', 'Photograph it yourself'), `<p>${choose('打开天文摄影学院，查看对应的选点、器材、曝光、叠加与后期教程。深空目标通常需要跟踪、偏轴导星或短曝光叠加；具体方案取决于目标尺寸与器材。', 'Open the Astrophotography Academy for location, equipment, exposure, stacking and processing guidance. Deep-sky work usually needs tracking, off-axis guiding or short stacked exposures, depending on target size and equipment.')}</p><button class="button button-ghost" data-photo="deep-sky" type="button">${choose('进入摄影学院', 'Open photography academy')}</button>`)}<p class="fine-print">${escapeHTML(choose('本地近似计算，非精密星历/导航用途。观察窗口按太阳高度不高于 −6°、目标高度至少 10° 的 30 分钟采样估算；不计天气、光害、云量和地形。', 'Local approximation, not a precision ephemeris or for navigation. The window samples every 30 minutes with Sun altitude at or below −6° and target altitude at least 10°; weather, skyglow, cloud and terrain are excluded.'))}</p><p class="fine-print">${escapeHTML(choose('资料来源线索', 'Source leads'))}: ${escapeHTML((item.sources || []).join(' · ') || choose('本地教学目录与 J2000 坐标；继续阅读请核对专业星表。', 'Local teaching catalogue and J2000 coordinates; verify with a professional catalogue for further study.'))}</p>`, true);
+  }
+
+  function openPlanetDialog(id) {
+    const item = byId(DATA.planets, id);
+    if (!item) { toast(choose('未找到这颗行星档案。', 'Planet profile not found.')); return; }
+    let snapshot = null;
+    let tonight = null;
+    let plutoBest = null;
+    try {
+      const input = window.LIZZ_SKY.getInput();
+      const api = window.LIZZSTAR_EPHEMERIS;
+      snapshot = api.planet(id, input.latitude, input.longitude, input.date).planet;
+      tonight = api.tonightTargets(DATA, { latitude: input.latitude, longitude: input.longitude, targetTypes: ['planets'], minimumAltitude: 10, maxMagnitude: 30, targetLimit: 20, maxSunAltitude: -6 }, input.date).planets.find(body => body.id === id) || null;
+      if (id === 'pluto') plutoBest = window.LIZZ_CELESTIAL_GUIDE?.bestPlanetSample?.(api.planetSeries(id, input.latitude, input.longitude, input.date, { startOffsetDays: 0, endOffsetDays: 1, stepDays: .25 }).samples) || null;
+    } catch (error) { snapshot = null; tonight = null; }
+    const windowText = snapshot
+      ? [tonight ? choose(`今夜暗窗最佳近似 ${momentText(tonight.bestLocalTime)} · 最高 ${formatNumber(tonight.bestAltitude, 0)}°`, `Tonight near ${momentText(tonight.bestLocalTime)} · max ${formatNumber(tonight.bestAltitude, 0)}°`) : plutoBest ? choose(`未来 24 小时采样最佳 ${momentText(plutoBest.localTime)} · 高度 ${formatNumber(plutoBest.altitude)}°`, `Best 24-hour sample near ${momentText(plutoBest.localTime)} · ${formatNumber(plutoBest.altitude)}° alt`) : choose('今夜暗窗未达到 10°', 'Does not reach 10° in tonight’s dark window'), choose('本地近似计算，非精密星历/导航用途。', 'Local approximation, not a precision ephemeris or for navigation.')].join(' · ')
+      : choose('此档案没有本地实时几何快照；地球、谷神星与阋神星不作为本地星图目标。', 'No local geometry snapshot is available; Earth, Ceres and Eris are not live-map targets.');
+    const geometry = snapshot
+      ? `<div class="dialog-stats"><div><span>${choose('当前高度 / 方位', 'Altitude / azimuth')}</span><strong>${formatNumber(snapshot.altitude, 1)}° / ${formatNumber(snapshot.azimuth, 1)}°</strong></div><div><span>${choose('当前视星等', 'Apparent magnitude')}</span><strong>${formatNumber(snapshot.magnitude, 2)}</strong></div><div><span>${choose('当前视直径', 'Apparent diameter')}</span><strong>${formatNumber(snapshot.apparentDiameterArcsec, 2)}″</strong></div><div><span>${choose('离日角', 'Elongation')}</span><strong>${formatNumber(snapshot.elongation, 1)}°</strong></div><div><span>${choose('受光比例 / 相位角', 'Illuminated / phase angle')}</span><strong>${formatNumber(snapshot.phaseFraction * 100, 1)}% / ${formatNumber(snapshot.phaseAngleDeg, 1)}°</strong></div>${Number.isFinite(snapshot.ringTiltDeg) ? `<div><span>${choose('环倾角', 'Ring tilt')}</span><strong>${formatNumber(snapshot.ringTiltDeg, 1)}°</strong></div>` : ''}</div><p class="fine-print">${escapeHTML(LIZZ.language === 'en' ? snapshot.visibility.labelEn : snapshot.visibility.label)} · ${escapeHTML(windowText)}</p>`
+      : `<p class="fine-print">${escapeHTML(windowText)}</p>`;
+    const guide = ['mercury', 'venus', 'mars', 'jupiter', 'saturn', 'earth'].includes(id) ? 'planets' : id === 'moon' ? 'moon' : 'deep-sky';
+    showDialog(`${dialogHeader(choose('行星与矮行星档案', 'PLANET AND DWARF-PLANET PROFILE'), pick(item, 'name'), item.body)}${geometry}<div class="dialog-stats"><div><span>${choose('直径', 'Diameter')}</span><strong>${escapeHTML(pick(item, 'diameter'))}</strong></div><div><span>${choose('公转周期', 'Orbital period')}</span><strong>${escapeHTML(pick(item, 'orbitalPeriod'))}</strong></div><div><span>${choose('自转周期', 'Rotation period')}</span><strong>${escapeHTML(pick(item, 'rotationPeriod'))}</strong></div><div><span>${choose('已知卫星', 'Known moons')}</span><strong>${escapeHTML(pick(item, 'moons'))}</strong></div></div>${dialogSection(choose('今晚怎么看', 'How to observe it'), `<p>${escapeHTML(pick(item, 'observation'))}</p>`)}${dialogSection(choose('望远镜里能看到什么', 'What a telescope can show'), `<p>${escapeHTML(pick(item, 'telescope'))}</p>`)}${dialogSection(choose('怎么拍', 'How to photograph it'), `<p>${escapeHTML(pick(item, 'photography'))}</p>`)}${dialogSection(choose('常见失败与设备边界', 'Common failures and equipment limits'), `<p>${escapeHTML(pick(item, 'failure'))}</p>`)}${dialogSection(choose('记忆锚点', 'Memory cue'), `<p>${escapeHTML(pick(item, 'memory'))}</p>`)}<div class="dialog-actions"><button class="button button-primary" data-photo="${guide}" type="button">${choose('打开摄影学院', 'Open photography academy')}</button><button class="button button-ghost" data-open-planet="earth" type="button">${choose('对照地球档案', 'Compare Earth')}</button></div>`, true);
+  }
+
+  function openMoonDialog() {
+    let moon = null;
+    try {
+      const input = window.LIZZ_SKY.getInput();
+      moon = window.LIZZSTAR_EPHEMERIS.moonEvents(input.latitude, input.longitude, input.date);
+    } catch (error) { moon = null; }
+    const snapshot = moon ? `<div class="almanac-metrics">${metric(choose('月相', 'Phase'), LIZZ.language === 'en' ? moon.phase.nameEn : moon.phase.name, `${choose('受光', 'Illuminated')} ${formatNumber(moon.phase.illuminatedPercent, 1)}%`)}${metric(choose('高度 / 方位', 'Altitude / azimuth'), `${formatNumber(moon.position.altitude, 1)}° / ${formatNumber(moon.position.azimuth, 1)}°`, moon.position.aboveHorizon ? choose('地平线以上', 'Above horizon') : choose('地平线以下', 'Below horizon'))}${metric(choose('月出', 'Moonrise'), momentText(moon.rise?.localTime), moon.rise ? `${formatNumber(moon.rise.azimuth, 1)}°` : choose('当地无事件', 'No event'))}${metric(choose('月落', 'Moonset'), momentText(moon.set?.localTime), moon.set ? `${formatNumber(moon.set.azimuth, 1)}°` : choose('当地无事件', 'No event'))}</div>` : emptyContent(choose('当前没有可用的月面几何快照。', 'No lunar geometry snapshot is available.'));
+    showDialog(`${dialogHeader(choose('月球观测档案', 'LUNAR OBSERVING PROFILE'), choose('月球', 'Moon'), 'MOON · LOCAL GEOMETRY')}${snapshot}${dialogSection(choose('先看月相，再看明暗界线', 'Read phase before the terminator'), `<p>${choose('上弦前后，明暗界线附近的长阴影能突出月坑与山脉；满月附近整体较平亮，适合看月海与辐射纹，但细节对比通常降低。', 'Around first quarter, long shadows near the terminator emphasize craters and mountains. Near full Moon the surface looks flatter and brighter, which suits maria and rays but often reduces local contrast.')}</p>`)}${dialogSection(choose('怎么拍', 'How to photograph it'), `<p>${choose('先关闭相机预览的夜景自动提亮，以亮部不过曝为起点试拍；月面细节通常需要较短曝光、稳定三脚架与手动对焦。视频幸运成像可叠加帧，但选帧过少会制造伪细节。', 'Disable aggressive night-scene brightening and expose so lunar highlights are not clipped. Lunar detail usually needs short exposures, a stable tripod and manual focus. Lucky imaging can stack video frames, but selecting too few frames creates false detail.')}</p><button class="button button-primary" data-photo="moon" type="button">${choose('进入月球摄影学院', 'Open lunar photography academy')}</button>`)}<p class="fine-print">${choose('本地近似计算，非精密星历/导航用途；未建模地形遮挡与现场云量。', 'Local approximate calculation, not a precision ephemeris or for navigation. Terrain and local cloud cover are not modeled.')}</p>`, true);
   }
 
   /* 天文摄影学院：完整教程、选点、参数、流程、方法与检查清单 */
@@ -770,7 +1131,20 @@
     LIZZ_A11Y.enhanceTabs($('#photo-tabs'), 'photo-guide');
   }
   function photoSection(title, content, className = '') { return `<section class="photo-guide-section ${className}"><h3>${escapeHTML(title)}</h3>${content}</section>`; }
+  function renderPostprocessingRoutes() {
+    const routes = DATA.postprocessingRoutes || [];
+    const container = $('#postprocessing-routes');
+    if (!container) return;
+    container.innerHTML = routes.length ? routes.map((route, index) => {
+      const en = LIZZ.language === 'en';
+      const steps = en ? route.stepsEn : route.steps;
+      const parameters = en ? route.parametersEn : route.parameters;
+      const errors = en ? route.errorsEn : route.errors;
+      return `<article class="postprocessing-card" aria-labelledby="postprocessing-${escapeHTML(route.id)}"><div class="postprocessing-card-top"><span>${String(index + 1).padStart(2, '0')}</span><small>${escapeHTML(route.tool)}</small></div><h4 id="postprocessing-${escapeHTML(route.id)}">${escapeHTML(en ? route.nameEn : route.name)}</h4><p class="postprocessing-target">${escapeHTML(route.target)}</p><section><h5>${escapeHTML(choose('处理流程', 'Workflow'))}</h5><ol>${(steps || []).map(step => `<li>${escapeHTML(step)}</li>`).join('')}</ol></section><section><h5>${escapeHTML(choose('起始参数与判断', 'Starting parameters and decisions'))}</h5><ul>${(parameters || []).map(item => `<li>${escapeHTML(item)}</li>`).join('')}</ul></section><section class="postprocessing-errors"><h5>${escapeHTML(choose('常见错误', 'Common errors'))}</h5><ul>${(errors || []).map(item => `<li>${escapeHTML(item)}</li>`).join('')}</ul></section><button class="button button-ghost" type="button" data-open-photo-tool="${escapeHTML(route.tool)}">${escapeHTML(en ? route.toolLabelEn : route.toolLabel)} ↗</button></article>`;
+    }).join('') : emptyContent();
+  }
   function renderPhotography() {
+    renderPostprocessingRoutes();
     const guide = byId(DATA.photographyGuides, state.photo) || DATA.photographyGuides[0];
     renderPhotoTabs();
     if (!guide) { $('#photo-guide').innerHTML = emptyContent(); return; }
@@ -821,10 +1195,23 @@
     const skills = DATA.learningMap.passportSkills || [];
     node.innerHTML = skills.map(skill => `<label><input type="checkbox" value="${escapeHTML(skill.id)}" ${selected.has(skill.id) ? 'checked' : ''}><span>${escapeHTML(pick(skill, 'name'))}</span></label>`).join('');
   }
+  function renderCourseReadings(item) {
+    const course = byId(DATA.fieldCourses || [], item.courseId);
+    if (!course || !Array.isArray(item.readings) || !item.readings.length) return '';
+    const cloudLabels = { clear: choose('晴', 'Clear'), 'thin-cloud': choose('薄云', 'Thin cloud'), overcast: choose('阴', 'Overcast') };
+    const value = (row, key) => {
+      const raw = row[key];
+      if (raw === undefined || raw === '') return '—';
+      if (key === 'cloud') return cloudLabels[raw] || raw;
+      return Number.isFinite(raw) ? formatNumber(raw, 3) : raw;
+    };
+    return `<details class="observation-course-readings"><summary>${choose('实测课程原始读数', 'Field-course raw readings')} · ${item.readings.length}</summary><div class="table-scroll"><table class="almanac-table"><thead><tr><th>${choose('读数', 'Reading')}</th>${course.fields.map(field => `<th>${escapeHTML(pick(field, 'label'))}</th>`).join('')}</tr></thead><tbody>${item.readings.map((row, index) => `<tr><td>${index + 1}</td>${course.fields.map(field => `<td>${escapeHTML(value(row, field.key))}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
+  }
   function renderObservations() {
     const items = readStore('lizzstar-observations', []);
     $('#observation-list').innerHTML = items.length ? items.map(item => {
       const meta = [
+        item.courseId ? `${choose('实测课程', 'Field course')} ${item.courseId}` : '',
         item.seeing,
         item.bortle ? `Bortle ${item.bortle}` : '',
         Number.isFinite(item.limitingMagnitude) ? `${choose('极限星等', 'Limiting magnitude')} ${formatNumber(item.limitingMagnitude, 1)}` : '',
@@ -835,7 +1222,7 @@
         item.targetId ? `${choose('计划', 'Plan')} ${item.targetId}` : ''
       ].filter(Boolean).map(escapeHTML).join(' · ');
       const abilities = (item.abilityIds || []).map(id => byId(DATA.learningMap.passportSkills, id)).filter(Boolean).map(skill => escapeHTML(pick(skill, 'name'))).join('、');
-      return `<article class="saved-item observation-record" data-observation-id="${escapeHTML(item.id)}" tabindex="-1"><button class="delete-item" type="button" data-delete-observation="${escapeHTML(item.id)}" aria-label="${choose('删除这条记录', 'Delete observation')}">×</button><small>${escapeHTML(item.date)} · ${escapeHTML(item.location)}${meta ? ` · ${meta}` : ''}</small><h4>${escapeHTML(item.target)}</h4>${item.evidence ? `<p><strong>${choose('证据', 'Evidence')}</strong> ${escapeHTML(item.evidence)}</p>` : ''}<p>${escapeHTML(item.notes || choose('这次没有补充文字笔记。', 'No additional notes.'))}</p>${abilities ? `<small>${choose('相关护照能力', 'Related passport abilities')}：${abilities}</small>` : ''}</article>`;
+      return `<article class="saved-item observation-record" data-observation-id="${escapeHTML(item.id)}" tabindex="-1"><button class="delete-item" type="button" data-delete-observation="${escapeHTML(item.id)}" aria-label="${choose('删除这条记录', 'Delete observation')}">×</button><small>${escapeHTML(item.date)} · ${escapeHTML(item.location)}${meta ? ` · ${meta}` : ''}</small><h4>${escapeHTML(item.target)}</h4>${item.evidence ? `<p><strong>${choose('证据', 'Evidence')}</strong> ${escapeHTML(item.evidence)}</p>` : ''}${renderCourseReadings(item)}<p>${escapeHTML(item.notes || choose('这次没有补充文字笔记。', 'No additional notes.'))}</p>${abilities ? `<small>${choose('相关护照能力', 'Related passport abilities')}：${abilities}</small>` : ''}</article>`;
     }).join('') : `<div class="empty-state">${choose('还没有观测记录。第一次记录可以从目标、方位和辨认过程开始。', 'No observations yet. Start with the target, direction and how you identified it.')}</div>`;
   }
   function saveObservation(event) {
@@ -859,13 +1246,8 @@
     const items = readStore('observations', []);
     if (!writeStore('observations', [record, ...items].slice(0, 500))) return;
     const abilities = readStore('abilities', []);
-    let changed = false;
-    const updated = abilities.map(item => {
-      if (!abilityIds.includes(item.id) || item.evidenceIds?.includes(id)) return item;
-      changed = true;
-      return { ...item, evidenceIds: [...(item.evidenceIds || []), id].slice(-50), updatedAt: new Date().toISOString() };
-    });
-    const evidenceSaved = !changed || writeStore('abilities', updated);
+    const linked = LIZZ_FIELD_COURSES.linkEvidence(abilities, abilityIds, id);
+    const evidenceSaved = !linked.changed || writeStore('abilities', linked.records);
     event.target.reset();
     $('#observation-date').value = LIZZ.getLocalDate();
     renderObservationAbilities(); renderPersonal(); renderPassport();
@@ -888,10 +1270,17 @@
   function renderStorageStatus() {
     const usage = LIZZSTORE.usage();
     const size = new Intl.NumberFormat(LIZZ.language === 'en' ? 'en-US' : 'zh-CN', { maximumFractionDigits: 1 }).format(usage.bytes / 1024);
-    $('#storage-status').textContent = choose(`本机数据约 ${size} KiB · 最后保存 ${storedDate(LIZZSTORE.updatedAt)} · 版本 UserV4`, `About ${size} KiB stored locally · Last saved ${storedDate(LIZZSTORE.updatedAt)} · UserV4`);
+    const persistent = LIZZSTORE.available;
+    $('#storage-status').textContent = persistent
+      ? choose(`本机数据约 ${size} KiB · 最后保存 ${storedDate(LIZZSTORE.updatedAt)} · 版本 UserV4`, `About ${size} KiB stored locally · Last saved ${storedDate(LIZZSTORE.updatedAt)} · UserV4`)
+      : choose(`当前约 ${size} KiB 仅保留在页面内存 · 刷新或关闭后可能丢失 · 请导出备份`, `About ${size} KiB is kept only in page memory · refreshing or closing may lose it · export a backup`);
     const issues = LIZZSTORE.issues;
+    const labels = {
+      'storage-unavailable': choose('本地存储不可用，当前更改未写入持久存储；请导出备份。', 'Local storage is unavailable; changes are not persistently stored. Export a backup.'),
+      'save-failed': choose('本地保存未成功，可能已超出配额；原持久化状态已尝试保留，请导出备份。', 'Local save failed, possibly due to quota. The previous persisted state was preserved where possible; export a backup.')
+    };
     $('#storage-issues').hidden = !issues.length;
-    $('#storage-issues').textContent = issues.length ? choose(`状态提示：${issues.join('；')}`, `Storage notice: ${issues.join('; ')}`) : '';
+    $('#storage-issues').textContent = issues.length ? choose(`状态提示：${issues.map(issue => labels[issue] || issue).join('；')}`, `Storage notice: ${issues.map(issue => labels[issue] || issue).join('; ')}`) : '';
   }
   function applyFamilyMode(active) {
     document.body.classList.toggle('family-mode', active);
@@ -905,6 +1294,7 @@
     $('#sky-latitude').value = settings?.latitude ?? 39.9042;
     $('#sky-longitude').value = settings?.longitude ?? 116.4074;
     $('#sky-min-alt').value = String(settings?.minimumAltitude ?? 20);
+    window.LIZZ_SKY?.markChanged?.('state-sync');
   }
   function exportPersonalData() {
     const payload = LIZZSTORE.exportBackup();
@@ -927,14 +1317,18 @@
     state.path = imported.preferences.selectedPath; state.lessonDepth = imported.preferences.lessonDepth;
     applyFamilyMode(imported.familyMode); applySkySettings(imported.skySettings);
     LIZZ.setLanguage(imported.language, false); renderAll(); refreshIntegratedTools(); LIZZ_SKY.render();
-    toast(choose('备份导入成功，全部状态已同步。', 'Backup imported; all state is now synchronized.'));
+    toast(result.persisted === false
+      ? choose('备份已载入当前页面内存，但本地保存未成功；刷新或关闭后会丢失，请立即导出备份。', 'The backup was loaded into page memory, but local persistence failed; refreshing or closing will lose it. Export a backup now.')
+      : choose('备份导入成功，全部状态已同步。', 'Backup imported; all state is now synchronized.'));
   }
   function clearPersonalData() {
     if (!confirm(choose('将删除本机所有收藏、进度、测验、观测、故事、计划与偏好。此操作无法撤销，建议先导出备份。确定清除全部？', 'This deletes all local favourites, progress, quizzes, observations, stories, plans and preferences. It cannot be undone; export a backup first. Clear everything?'))) return;
     if (!LIZZSTORE.clear()) { toast(choose('清除失败，已尝试恢复原状态。请先导出备份。', 'Clearing failed and restoration was attempted. Export a backup first.')); return; }
     state.favorites = new Set(); state.progress = new Set(); state.path = 'beginner'; state.lessonDepth = 'intuitive';
     applyFamilyMode(false); applySkySettings(null); LIZZ.setLanguage('zh', false); renderAll(); refreshIntegratedTools(); LIZZ_SKY.render();
-    toast(choose('本机 LIZZSTAR 数据已清除。', 'Local LIZZSTAR data cleared.'));
+    toast(LIZZSTORE.available
+      ? choose('本机 LIZZSTAR 数据已清除。', 'Local LIZZSTAR data cleared.')
+      : choose('当前页面内存已清空，但本地存储不可用；请导出备份确认状态。', 'Page memory was cleared, but local storage is unavailable. Export a backup to confirm the state.'));
   }
 
   /* 全站搜索与24个真实探索入口 */
@@ -948,6 +1342,11 @@
       ...DATA.articles.map(item => ({ type: 'article', id: item.id, title: pick(item, 'title'), subtitle: pick(item, 'kicker'), category: choose('浪漫阅读', 'Library') })),
       ...DATA.topics.map(item => ({ type: 'topic', id: item.id, title: pick(item, 'title'), subtitle: pick(item, 'kicker'), category: choose('跨学科专题', 'Interdisciplinary topics'), keywords: topicSearchText(item) })),
       ...DATA.deepSky.map(item => ({ type: 'deepsky', id: item.id, title: pick(item, 'name'), subtitle: pick(item, 'summary'), category: choose('深空天体', 'Deep sky') })),
+      ...(DATA.planets || []).map(item => ({ type: 'planet', id: item.id, title: pick(item, 'name'), subtitle: pick(item, 'observation'), category: choose('行星与矮行星', 'Planets and dwarf planets') })),
+      ...(DATA.doubleStars || []).map(item => ({ type: 'celestial', id: 'double-star-grid', title: pick(item, 'name'), subtitle: pick(item, 'separation'), category: choose('双星与聚星', 'Double and multiple stars') })),
+      ...(DATA.variableStars || []).map(item => ({ type: 'celestial', id: 'variable-star-grid', title: pick(item, 'name'), subtitle: pick(item, 'magnitudeRange'), category: choose('变星', 'Variable stars') })),
+      ...(DATA.spectralTypes || []).map(item => ({ type: 'celestial', id: 'spectral-type-grid', title: pick(item, 'name'), subtitle: pick(item, 'temperature'), category: choose('光谱型', 'Spectral types') })),
+      ...(DATA.lunarFeatures || []).map(item => ({ type: 'celestial', id: 'lunar-feature-grid', title: pick(item, 'name'), subtitle: pick(item, 'bestPhase'), category: choose('月面目标', 'Lunar targets') })),
       ...DATA.photographyGuides.map(item => ({ type: 'photo', id: item.id, title: pick(item, 'title'), subtitle: pick(item, 'subtitle'), category: choose('摄影教程', 'Photography') })),
       ...labs.map(item => ({ type: 'lab', id: item[0], title: choose(item[1], item[2]), subtitle: choose('交互计算实验', 'Interactive physics lab'), category: choose('实验', 'Labs') })),
       ...(DATA.mnemonics || []).map((item, index) => ({ type: 'mnemonic', id: String(index), title: pick(item, 'title'), subtitle: `${pick(item, 'topic')} · ${pick(item, 'phrase')}`, category: choose('星语助记', 'Mnemonics') })),
@@ -979,6 +1378,12 @@
   }
   function openSearchResult(item) {
     closeSearch(); $('#global-search').value = '';
+    if (item.type === 'planet') { openPlanetDialog(item.id); return; }
+    if (item.type === 'celestial') {
+      section('celestial');
+      document.getElementById(item.id)?.scrollIntoView({ behavior: LIZZ.motion.scrollBehavior(), block: 'start' });
+      return;
+    }
     if (['star', 'constellation', 'term', 'article', 'topic', 'deepsky', 'lesson', 'photo', 'lab', 'mnemonic', 'quote', 'wish'].includes(item.type)) navigate(item.type, item.id);
     if (item.type === 'culture') { state.culture = item.id; renderCulture(); section('cultures'); }
   }
@@ -986,6 +1391,7 @@
     const topics = [
       ['今夜亮星', 'Tonight’s bright stars', '#tonight'], [`${DATA.constellations.length}星座目录`, `${DATA.constellations.length} constellations`, '#constellation-grid'], [`${DATA.stars.length}颗亮星`, `${DATA.stars.length} bright stars`, '#star-grid'], ['每日一星座', 'Daily constellation', '#home'],
       ['三垣四象', 'Chinese asterisms', '#cultures'], ['世界星空文化', 'World sky cultures', '#cultures'], ['四季认星', 'Seasonal stars', '#seasons'], ['星名辞典', 'Star names', '#star-names-body'],
+      ['光谱型速查', 'Spectral types', '#spectral-type-grid'], ['双星与聚星', 'Double and multiple stars', '#double-star-grid'], ['变星观测', 'Variable stars', '#variable-star-grid'], ['行星观测窗口', 'Planet observing windows', '#planet-window-result'],
       ['观星入门', 'Beginner course', '#learning'], ['大学专业路线', 'University route', '#learning'], ['术语词典', 'Glossary', '#glossary'], ['浪漫文库', 'Starlit library', '#library'],
       ['群星名言', 'Voices under stars', '#quote-grid'], ['银河摄影', 'Milky Way photography', '#photo/milky-way'], ['星轨摄影', 'Star-trail photography', '#photo/star-trails'], ['深空摄影', 'Deep-sky photography', '#photo/deep-sky'],
       ['流星雨摄影', 'Meteor photography', '#photo/meteor-shower'], ['日月食摄影', 'Eclipse photography', '#photo/lunar-eclipse'], ['光谱密码', 'Spectral lab', '#lab/spectrum'], ['恒星演化', 'Stellar evolution', '#lab/evolution'],
@@ -997,13 +1403,23 @@
   /* 鼠标星辰：保留浪漫轨迹，减少动画与触屏自动停用 */
   function initStarCursor() {
     const cursorCanvas = $('#star-cursor');
-    if (!cursorCanvas || !matchMedia('(pointer: fine)').matches || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const finePointer = matchMedia('(pointer: fine)');
+    if (!cursorCanvas || !finePointer.matches) return;
     const ctx = cursorCanvas.getContext('2d'); if (!ctx) return;
-    const particles = []; const colors = ['#ffe7c6', '#edc59c', '#d8c6ff', '#fff7e8']; let previous = null; let frame = 0;
-    function resize() { const ratio = Math.min(devicePixelRatio || 1, 2); cursorCanvas.width = Math.round(innerWidth * ratio); cursorCanvas.height = Math.round(innerHeight * ratio); ctx.setTransform(ratio, 0, 0, ratio, 0, 0); }
+    const particles = []; const colors = ['#ffe7c6', '#edc59c', '#d8c6ff', '#fff7e8']; let previous = null; let frame = 0; let enabled = false;
+    function resize() { const ratio = Math.min(devicePixelRatio || 1, 3); cursorCanvas.width = Math.round(innerWidth * ratio); cursorCanvas.height = Math.round(innerHeight * ratio); ctx.setTransform(ratio, 0, 0, ratio, 0, 0); }
     function sparkle(size) { ctx.beginPath(); ctx.moveTo(0, -size); ctx.quadraticCurveTo(0, 0, size, 0); ctx.quadraticCurveTo(0, 0, 0, size); ctx.quadraticCurveTo(0, 0, -size, 0); ctx.quadraticCurveTo(0, 0, 0, -size); ctx.fill(); }
+    function stop() {
+      enabled = false; previous = null; particles.length = 0;
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0; ctx.clearRect(0, 0, innerWidth, innerHeight);
+    }
+    function start() {
+      if (!finePointer.matches || LIZZ.motion.reduced() || document.hidden) { stop(); return; }
+      enabled = true; resize();
+    }
     function animate() {
-      if (document.hidden) { frame = 0; return; }
+      if (!enabled || LIZZ.motion.reduced() || document.hidden) { frame = 0; return; }
       ctx.clearRect(0, 0, innerWidth, innerHeight);
       for (let index = particles.length - 1; index >= 0; index--) {
         const p = particles[index]; p.x += p.vx; p.y += p.vy; p.vy += .004; p.rotation += p.spin; p.life -= p.decay;
@@ -1014,27 +1430,33 @@
       frame = particles.length ? requestAnimationFrame(animate) : 0;
     }
     addEventListener('pointermove', event => {
-      if (event.pointerType !== 'mouse') return;
+      if (!enabled || event.pointerType !== 'mouse') return;
       if (previous && Math.hypot(event.clientX - previous.x, event.clientY - previous.y) < 6) return;
       previous = { x: event.clientX, y: event.clientY };
       for (let index = 0; index < 2; index++) particles.push({ x: event.clientX + (Math.random() - .5) * 12, y: event.clientY + (Math.random() - .5) * 10, vx: (Math.random() - .5) * .65, vy: -.15 - Math.random() * .45, life: 1, decay: .018 + Math.random() * .018, size: 1.5 + Math.random() * 2.2, spin: (Math.random() - .5) * .08, rotation: Math.random() * Math.PI, color: colors[Math.floor(Math.random() * colors.length)], sparkle: Math.random() > .42 });
       if (particles.length > 100) particles.splice(0, particles.length - 100); if (!frame) frame = requestAnimationFrame(animate);
     }, { passive: true });
-    addEventListener('resize', resize, { passive: true }); document.addEventListener('mouseleave', () => { previous = null; });
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && particles.length && !frame) frame = requestAnimationFrame(animate); }); resize();
+    addEventListener('resize', resize, { passive: true });
+    document.addEventListener('mouseleave', () => { previous = null; });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else start(); });
+    LIZZ.motion.onMotionChange(() => LIZZ.motion.reduced() ? stop() : start());
+    finePointer.addEventListener('change', () => finePointer.matches ? start() : stop());
+    start();
   }
 
   function refreshIntegratedTools() {
     LIZZ_RECOGNITION?.refresh?.();
     LIZZ_FIELD_TOOLS?.refresh?.();
     LIZZ_OBSERVING_KIT?.refresh?.();
+    LIZZ_FIELD_COURSES?.refresh?.();
   }
 
   function renderAll() {
-    renderFacts(); renderDaily(); renderConstellationFilters(); renderMap(); renderMapDetail(); renderConstellationGrid(); renderStarGrid(); renderStarNames();
+    renderFacts(); renderDaily(); renderConstellationFilters(); renderMap(); renderMapDetail(); renderConstellationGrid(); renderStarGrid(); renderStarRelative(); renderStarNames(); renderDeepSky();
     renderSeason(); renderSeasonTable(); renderCulture(); renderMnemonics(); renderLessons(); renderGlossaryCategories(); renderGlossary(); renderLibrary(); renderInterdisciplinaryTopics(); renderPhotography(); renderPhotoChecklist(); renderTopics();
     LIZZ_PHOTO_WORKFLOW.render();
-    setupStoryMaker(); renderObservationAbilities(); renderPersonal(); renderPassport(); updateSpectrum(); updateEvolution(); updateDistance(); updateGravity(); updateKepler(); updateMagnitude(); updateTelescope();
+    LIZZ_CELESTIAL_GUIDE?.render?.();
+    setupStoryMaker(); renderObservationAbilities(); renderPersonal(); renderPassport(); updateSpectrum(); updateEvolution(); updateDistance(); updateGravity(); updateHR(); updateKepler(); updateMagnitude(); updateTelescope();
     LIZZ_LABS.refreshAll();
     $('#language-toggle').textContent = LIZZ.language === 'en' ? '中' : 'EN';
     $('#language-toggle').setAttribute('aria-label', LIZZ.language === 'en' ? '切换到中文' : 'Switch to English');
@@ -1047,6 +1469,7 @@
   }
 
   function setupEvents() {
+    LIZZ_CELESTIAL_GUIDE?.init?.();
     const setMenu = open => {
       $('#main-nav').classList.toggle('open', open);
       $('#menu-toggle').setAttribute('aria-expanded', String(open));
@@ -1060,6 +1483,8 @@
       else if (target.dataset.openArticle) navigate('article', target.dataset.openArticle);
       else if (target.dataset.openTopic) navigate('topic', target.dataset.openTopic);
       else if (target.dataset.openDeepsky) navigate('deepsky', target.dataset.openDeepsky);
+      else if (target.dataset.openPlanet) openPlanetDialog(target.dataset.openPlanet);
+      else if (target.dataset.openMoon !== undefined) openMoonDialog();
       else if (target.dataset.openLesson) navigate('lesson', target.dataset.openLesson);
       else if (target.dataset.openLab) navigate('lab', target.dataset.openLab);
       else if (target.dataset.openMnemonic !== undefined) openMnemonic(Number(target.dataset.openMnemonic));
@@ -1072,7 +1497,10 @@
       else if (target.dataset.photo) { if ($('#star-dialog').open) $('#star-dialog').close(); navigate('photo', target.dataset.photo); }
       else if (target.dataset.showDiagram) { $('#star-dialog').close(); selectConstellation(target.dataset.showDiagram, true); }
       else if (target.id === 'submit-lesson-quiz') submitLessonQuiz();
-      else if (target.dataset.reviewObservation) { const record = $(`[data-observation-id="${CSS.escape(target.dataset.reviewObservation)}"]`); if (record) { record.scrollIntoView({ block: 'center' }); record.focus({ preventScroll: true }); } }
+      else if (target.dataset.focusAbility) focusPassportAbility(target.dataset.focusAbility);
+      else if (target.dataset.reviewEvidence) reviewEvidence(target.dataset.reviewEvidence);
+      else if (target.hasAttribute('data-dismiss-passport-suggestion')) { state.passportSuggestion = null; renderPassportSuggestion(); }
+      else if (target.dataset.reviewObservation) reviewEvidence(target.dataset.reviewObservation);
       else if (target.dataset.deleteObservation) { const items = readStore('lizzstar-observations', []).filter(item => String(item.id) !== target.dataset.deleteObservation); if (writeStore('lizzstar-observations', items)) { renderObservations(); renderPassport(); } }
       else if (target.dataset.deleteStory) { const items = readStore('lizzstar-stories', []).filter(item => String(item.id) !== target.dataset.deleteStory); if (writeStore('lizzstar-stories', items)) renderStories(); }
     });
@@ -1098,9 +1526,10 @@
     $('#dialog-close').addEventListener('click', closeDialog);
     $('#star-dialog').addEventListener('cancel', event => { event.preventDefault(); closeDialog(); });
     $('#star-dialog').addEventListener('click', event => { if (event.target !== event.currentTarget) return; const rect = event.currentTarget.getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) closeDialog(); });
-    $('#star-dialog').addEventListener('close', () => { clearDialogRoute(); restoreDialogFocus(); });
-    canvas?.addEventListener('pointermove', event => { canvas.style.cursor = nearestPoint(event) ? 'pointer' : 'crosshair'; });
-    canvas?.addEventListener('click', event => { const point = nearestPoint(event); if (!point) return; if (point.star.starId) navigate('star', point.star.starId); else selectConstellation(point.constellation.id); });
+    $('#star-dialog').addEventListener('close', () => { if ($('#star-dialog').open) return; restoreDialogFocus(); });
+    atlasTouchGuard = window.LIZZ_CANVAS?.installTouchGuard(canvas);
+    canvas?.addEventListener('pointermove', event => { if (event.pointerType === 'mouse') canvas.style.cursor = nearestPoint(event) ? 'pointer' : 'crosshair'; });
+    canvas?.addEventListener('click', event => { if (atlasTouchGuard?.dragged()) return; const point = nearestPoint(event); if (!point) return; if (point.star.starId) navigate('star', point.star.starId); else selectConstellation(point.constellation.id); });
     canvas?.addEventListener('keydown', event => {
       if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); activateMapCursor(); return; }
       if (event.key === 'Home') { event.preventDefault(); state.mapCursor = 0; moveMapCursor(0); return; }
@@ -1125,6 +1554,47 @@
     $('#season-time').addEventListener('change', renderSeason);
     $('#culture-tabs').addEventListener('click', event => { const button = event.target.closest('[data-culture]'); if (button) { state.culture = button.dataset.culture; renderCulture(); } });
     $('#lab-tabs').addEventListener('click', event => { const button = event.target.closest('[data-lab]'); if (button) selectLab(button.dataset.lab); });
+    $('#binary-motion-toggle').addEventListener('click', () => setOrbitMotion('gravity', !state.binaryMotion));
+    $('#kepler-motion-toggle').addEventListener('click', () => setOrbitMotion('kepler', !state.keplerMotion));
+    LIZZ.motion.onMotionChange(reduced => {
+      if (reduced) { state.binaryMotion = false; state.keplerMotion = false; }
+      updateMotionControls();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { state.binaryMotion = false; state.keplerMotion = false; }
+      updateMotionControls();
+    });
+    updateMotionControls();
+    const hrDiagram = $('#hr-diagram');
+    hrDiagram?.addEventListener('pointerdown', event => {
+      if (event.button !== 0 || event.isPrimary === false || event.target.closest('.hr-star')) return;
+      const point = hrPointFromEvent(event);
+      if (!point) return;
+      event.preventDefault();
+      hrDragging = true;
+      try { hrDiagram.setPointerCapture?.(event.pointerId); } catch (_) {}
+      setHRProbe(point.temperature, point.logLuminosity);
+    });
+    hrDiagram?.addEventListener('pointermove', event => {
+      if (!hrDragging) return;
+      event.preventDefault();
+      const point = hrPointFromEvent(event);
+      if (point) setHRProbe(point.temperature, point.logLuminosity);
+    });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => hrDiagram?.addEventListener(type, () => { hrDragging = false; }));
+    hrDiagram?.addEventListener('keydown', event => {
+      if (event.target !== hrDiagram || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home'].includes(event.key)) return;
+      event.preventDefault();
+      if (event.key === 'Home') { setHRProbe(5800, 0); return; }
+      const temperature = Number($('#hr-temperature').value);
+      const logLuminosity = Number($('#hr-luminosity').value);
+      const factor = event.shiftKey ? 1.2 : 1.05;
+      const step = event.shiftKey ? .5 : .1;
+      if (event.key === 'ArrowLeft') setHRProbe(temperature * factor, logLuminosity);
+      else if (event.key === 'ArrowRight') setHRProbe(temperature / factor, logLuminosity);
+      else if (event.key === 'ArrowUp') setHRProbe(temperature, logLuminosity + step);
+      else setHRProbe(temperature, logLuminosity - step);
+    });
     $('#path-tabs').addEventListener('click', event => { const button = event.target.closest('[data-path]'); if (button) { state.path = button.dataset.path; const preferences = readStore('preferences', {}); writeStore('preferences', { ...preferences, selectedPath: state.path }); renderLessons(); } });
     $('#continue-lesson').addEventListener('click', () => {
       const recommended = $('#learning-recommendation [data-open-lesson]');
@@ -1148,6 +1618,7 @@
     $('#mnemonic-open').addEventListener('click', openMnemonicLink);
     $('#wish-next').addEventListener('click', () => { state.wishOffset += 1; renderStarWish(); });
     $('#wish-copy').addEventListener('click', copyStarWish);
+    $('#wish-meteor').addEventListener('click', () => { LIZZ.motion.meteor(); });
     $('#global-search').addEventListener('input', LIZZ.debounce(event => performSearch(event.target.value)));
     $('#search-form').addEventListener('submit', event => { event.preventDefault(); if (state.searchResults[0]) openSearchResult(state.searchResults[0]); else performSearch($('#global-search').value); });
     $('#search-results').addEventListener('click', event => { const button = event.target.closest('[data-result]'); if (button) openSearchResult(state.searchResults[Number(button.dataset.result)]); });
@@ -1155,6 +1626,28 @@
     $('#observation-form').addEventListener('submit', saveObservation);
     $('#story-form').addEventListener('submit', event => { event.preventDefault(); const star = byId(DATA.stars, $('#story-star').value); const culture = byId(DATA.cultures, $('#story-culture').value); const items = readStore('lizzstar-stories', []); items.unshift({ id: Date.now(), star: star ? pick(star, 'name') : '', culture: culture ? pick(culture, 'name') : '', title: $('#story-title').value.trim(), text: $('#story-text').value.trim() }); if (writeStore('lizzstar-stories', items.slice(0, 50))) { event.target.reset(); renderStories(); toast(choose('你的星空故事已保存。', 'Your star story has been saved.')); } });
     $('#export-data').addEventListener('click', exportPersonalData);
+    document.addEventListener('lizz:storage-error', renderStorageStatus);
+    document.addEventListener('lizz:course-evidence', event => {
+      const detail = event.detail || {};
+      const course = byId(DATA.fieldCourses || [], detail.courseId);
+      state.passportSuggestion = {
+        title: choose('实测证据已保存：现在自行评估', 'Field evidence saved: self-assess when ready'),
+        description: course
+          ? choose(`${pick(course, 'name')} 的读数已进入观测手账。证据关联不会改变等级；请根据原始读数、误差讨论和实际表现选择 0–4 级。`, `Readings from ${pick(course, 'name')} are now in your journal. Evidence links never change levels; use the raw readings, error discussion and actual performance to choose level 0–4.`)
+          : choose('读数已进入观测手账。证据关联不会改变等级。', 'Readings are now in your journal. Evidence links never change levels.'),
+        abilityIds: Array.isArray(detail.abilityIds) ? detail.abilityIds : [],
+        evidenceId: detail.observationId || ''
+      };
+      renderObservations();
+      renderPassport();
+      LIZZ_OBSERVING_KIT?.refresh?.();
+    });
+    document.addEventListener('lizz:open-reference', event => {
+      if (event.detail?.type === 'deep-sky') navigate('deepsky', event.detail.id);
+      else if (event.detail?.type === 'planet') openPlanetDialog(event.detail.id);
+      else if (event.detail?.type === 'moon') openMoonDialog();
+    });
+    document.addEventListener('lizz:sky-input', LIZZ.debounce(() => { renderDeepSky(); renderStarRelative(); LIZZ_CELESTIAL_GUIDE?.refresh?.(); }, 160));
     $('#import-data-button').addEventListener('click', () => $('#import-data').click());
     $('#import-data').addEventListener('change', event => { importPersonalData(event.target.files[0]); event.target.value = ''; });
     $('#clear-data').addEventListener('click', clearPersonalData);
@@ -1184,16 +1677,18 @@
     addEventListener('scroll', () => $('#site-header').classList.toggle('scrolled', scrollY > 30), { passive: true });
     addEventListener('hashchange', handleRoute);
     const observer = new IntersectionObserver(entries => entries.forEach(entry => { if (entry.isIntersecting) { state.currentSection = entry.target.id; $$('.nav-link').forEach(link => link.classList.toggle('active', link.getAttribute('href') === `#${entry.target.id}`)); } }), { rootMargin: '-25% 0px -65% 0px' });
-    ['tonight', 'atlas', 'seasons', 'cultures', 'physics', 'learning', 'glossary', 'library', 'photography', 'observatory'].forEach(id => { const node = document.getElementById(id); if (node) observer.observe(node); });
+    ['tonight', 'atlas', 'celestial', 'seasons', 'cultures', 'physics', 'learning', 'glossary', 'library', 'photography', 'observatory'].forEach(id => { const node = document.getElementById(id); if (node) observer.observe(node); });
   }
 
   function initialize() {
     LIZZ.initLanguage(); LIZZ_LABS.init(labRenderers); setupEvents(); renderAll();
     $('#observation-date').value = LIZZ.getLocalDate();
     LIZZ_SKY.init(DATA, id => navigate('star', id));
+    renderDeepSky(); renderStarRelative(); LIZZ_CELESTIAL_GUIDE?.refresh?.();
     LIZZ_FIELD_TOOLS?.init?.();
     LIZZ_RECOGNITION?.init?.();
     LIZZ_OBSERVING_KIT?.init?.();
+    LIZZ_FIELD_COURSES?.init?.();
     initStarCursor(); LIZZ.applyLanguage(LIZZ.language); handleRoute();
     const missing = ['stars', 'constellations', 'lessons', 'glossary', 'photographyGuides'].filter(key => !DATA[key].length);
     if (missing.length) setTimeout(() => toast(choose(`部分内容文件未能载入：${missing.join('、')}。其他板块仍可使用。`, `Some content files did not load: ${missing.join(', ')}. Other sections remain available.`)), 400);

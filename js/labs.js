@@ -3,7 +3,7 @@
 
   const INPUTS = Object.freeze({
     spectrum: Object.freeze({
-      temperature: Object.freeze({ min: 3000, max: 15000, step: 100, baseline: 5800, unit: 'K', label: ['表面温度', 'Surface temperature'] }),
+      temperature: Object.freeze({ min: 3000, max: 40000, step: 100, baseline: 5800, unit: 'K', label: ['表面温度', 'Surface temperature'] }),
       'radial-velocity': Object.freeze({ min: -500, max: 500, step: 10, baseline: 0, unit: 'km/s', label: ['视向速度', 'Radial velocity'] })
     }),
     evolution: Object.freeze({
@@ -36,45 +36,141 @@
   const MODELS = Object.freeze({
     spectrum: Object.freeze({
       model: ['维恩位移与低速多普勒近似；颜色仅为视觉分类。', 'Wien displacement and a low-velocity Doppler approximation; colour is only a visual category.'],
-      limits: ['不模拟真实大气、仪器响应、谱线形成或相对论效应；±500 km/s 已属教学范围。', 'No atmosphere, instrument response, line formation or relativity is modelled; ±500 km/s is already a teaching range.']
+      omissions: [
+        ['真实大气吸收与地面观测条件', 'Terrestrial atmospheric absorption and observing conditions'],
+        ['仪器响应、定标与分辨率', 'Instrument response, calibration and resolution'],
+        ['谱线形成、恒星自转与相对论效应', 'Line formation, stellar rotation and relativistic effects']
+      ]
     }),
     evolution: Object.freeze({
       model: ['以 t ≈ 10 × M / L、L ≈ M³·⁵ 粗估主序寿命，并按 8 M☉ 划分典型路径。', 'Uses t ≈ 10 × M / L and L ≈ M³·⁵ for a rough lifetime, with a typical-path split at 8 M☉.'],
-      limits: ['不是恒星演化网格；不计算质量损失、金属丰度、双星相互作用或精确残骸质量。', 'Not a stellar-evolution grid; mass loss, metallicity, binary interaction and remnant masses are not calculated.']
+      omissions: [
+        ['质量损失、金属丰度与恒星自转', 'Mass loss, metallicity and stellar rotation'],
+        ['双星相互作用与物质转移', 'Binary interaction and mass transfer'],
+        ['精确残骸质量、超新星机制与演化年龄', 'Remnant masses, supernova mechanisms and evolutionary age']
+      ]
     }),
     distance: Object.freeze({
       model: ['d(pc) = 1000 / p(mas)，光年按 1 pc = 3.26156 ly 换算。', 'd(pc) = 1000 / p(mas); 1 pc = 3.26156 ly.'],
-      limits: ['视差须为正；不包含视差零点、系统误差、消光或相对论修正。', 'Parallax must be positive; zero-point offsets, systematic errors, extinction and relativistic corrections are excluded.']
+      omissions: [
+        ['视差零点与测量系统误差', 'Parallax zero-point and measurement systematics'],
+        ['星际消光与红化', 'Interstellar extinction and reddening'],
+        ['空间速度、相对论修正与双星分辨', 'Space motion, relativistic corrections and unresolved companions']
+      ]
     }),
     gravity: Object.freeze({
       model: ['由 m₁r₁ = m₂r₂ 设置示意半径；偏心率只改变图形压扁程度。', 'm₁r₁ = m₂r₂ sets schematic radii; eccentricity only changes the drawing’s flattening.'],
-      limits: ['不是轨道积分或质心精确解；不由偏心率计算周期、速度或真实位置。', 'Not an orbit integration or exact barycentric solution; eccentricity does not calculate periods, speeds or true positions.']
+      omissions: [
+        ['真实轨道积分与开普勒椭圆位置', 'Orbit integration and true elliptical positions'],
+        ['偏心率对周期和速度的影响', 'Eccentricity effects on period and velocity'],
+        ['摄动、质量转移、潮汐与相对论效应', 'Perturbations, mass transfer, tides and relativity']
+      ]
     }),
     hr: Object.freeze({
       model: ['温度线性映射到对数横轴，光度以 log₁₀(L/L☉) 表示；探针用于比较，不对应特定恒星。', 'Temperature uses a logarithmic horizontal mapping and luminosity uses log₁₀(L/L☉); the probe is a comparison point, not a named star.'],
-      limits: ['代表星取近似值；没有误差棒、演化年龄、金属丰度或双星修正。', 'Representative values are approximate; no error bars, ages, metallicities or binary corrections are included.']
+      omissions: [
+        ['代表星测量误差与系统差异', 'Measurement errors and systematic differences in representative stars'],
+        ['恒星年龄、金属丰度与自转', 'Stellar age, metallicity and rotation'],
+        ['双星合并光度、星斑与演化轨迹计算', 'Combined binary luminosity, starspots and evolutionary-track calculations']
+      ]
     }),
     kepler: Object.freeze({
       model: ['牛顿形式 P² = a³ / M，P 用年、a 用 AU、M 用太阳质量。', 'Newtonian P² = a³ / M with P in years, a in AU and M in solar masses.'],
-      limits: ['假设圆轨道与二体系统；不模拟偏心率、摄动、质量转移或相对论效应。', 'Assumes a circular two-body system; no eccentricity, perturbations, mass transfer or relativity.']
+      omissions: [
+        ['轨道偏心率与近日点方向', 'Orbital eccentricity and pericentre orientation'],
+        ['多体摄动、质量转移与恒星活动', 'Multi-body perturbations, mass transfer and stellar activity'],
+        ['相对论进动与潮汐形变', 'Relativistic precession and tidal deformation']
+      ]
     }),
     magnitude: Object.freeze({
       model: ['使用距离模数 m − M = 5 log₁₀(d / 10 pc)，默认同一波段。', 'Uses the distance modulus m − M = 5 log₁₀(d / 10 pc), assuming the same photometric band.'],
-      limits: ['忽略星际消光、红化、测光误差与双星总星等；结果是指数外推，不是实测距离。', 'Excludes extinction, reddening, photometric errors and unresolved companions; the exponential result is not a measured distance.']
+      omissions: [
+        ['星际消光与红化', 'Interstellar extinction and reddening'],
+        ['测光误差、带宽差异与定标', 'Photometric errors, bandpass differences and calibration'],
+        ['双星未分辨总星等与变星影响', 'Unresolved companion light and variability']
+      ]
     }),
     telescope: Object.freeze({
       model: ['以 7 mm 瞳孔比较集光，θ ≈ 138 / D 给出道斯经验分辨估计。', 'Compares light grasp with a 7 mm pupil; θ ≈ 138 / D gives the empirical Dawes estimate.'],
-      limits: ['不模拟透过率、视宁度、像差、衍射极限或观测者；实际细节通常更受大气限制。', 'No transmission, seeing, aberrations, diffraction limit or observer is modelled; atmospheric seeing often dominates real detail.']
+      omissions: [
+        ['透过率、像差与光学加工质量', 'Transmission, aberrations and optical quality'],
+        ['大气视宁度、湍流与目标高度', 'Atmospheric seeing, turbulence and target altitude'],
+        ['观测者视力、对比度与衍射极限', 'Observer vision, contrast and the diffraction limit']
+      ]
+    })
+  });
+
+  const PREDICTIONS = Object.freeze({
+    spectrum: Object.freeze({
+      prompt: ['一颗恒星以 +100 km/s 远离我们。若 Hα 静止波长为 656.3 nm，你预测观测波长是多少？', 'A star recedes at +100 km/s. If rest-frame Hα is 656.3 nm, what observed wavelength do you predict?'],
+      values: Object.freeze({ temperature: 5800, 'radial-velocity': 100 }),
+      expected: 656.5189, unit: 'nm', tolerance: .02, digits: 2,
+      explanation: ['低速多普勒式给出 λobs = λ0(1 + v/c)，因此谱线向红端移动。', 'The low-speed Doppler relation gives λobs = λ0(1 + v/c), shifting the line toward the red.']
+    }),
+    evolution: Object.freeze({
+      prompt: ['对 2 M☉ 的近似主序星，用本模型预测主序寿命。', 'For an approximate 2 M☉ main-sequence star, predict the main-sequence lifetime using this model.'],
+      values: Object.freeze({ 'stellar-mass': 2 }),
+      expected: 1.7678, unit: 'Gyr', tolerance: .03, digits: 2,
+      explanation: ['L ≈ M³·⁵，所以 t ≈ 10 / M²·⁵；质量增大时寿命迅速缩短。', 'With L ≈ M³·⁵, t ≈ 10 / M²·⁵; lifetime falls rapidly as mass rises.']
+    }),
+    distance: Object.freeze({
+      prompt: ['若周年视差为 250 mas，预测天体距离。', 'If annual parallax is 250 mas, predict the distance.'],
+      values: Object.freeze({ parallax: 250 }),
+      expected: 4, unit: 'pc', tolerance: .02, digits: 2,
+      explanation: ['d(pc) = 1000 / p(mas)，所以 1000 / 250 = 4 pc。', 'd(pc) = 1000 / p(mas), so 1000 / 250 = 4 pc.']
+    }),
+    gravity: Object.freeze({
+      prompt: ['已知主星轨道半径是伴星的 0.25 倍。由 m₁r₁ = m₂r₂ 预测质量比 m₁ / m₂。', 'The primary’s orbital radius is 0.25 times the secondary’s. Use m₁r₁ = m₂r₂ to predict m₁ / m₂.'],
+      values: Object.freeze({ 'mass-ratio': 4, eccentricity: .2 }),
+      expected: 4, unit: ': 1', tolerance: .03, digits: 2,
+      explanation: ['r₁/r₂ = m₂/m₁ = 0.25，因此 m₁/m₂ = 4。较亮主星在本示意中绕质心走更小轨道。', 'r₁/r₂ = m₂/m₁ = 0.25, so m₁/m₂ = 4. The more massive primary follows the smaller orbit in this schematic.']
+    }),
+    hr: Object.freeze({
+      prompt: ['若探针的 log₁₀(L/L☉) = 2，预测它的线性光度。', 'If a probe has log₁₀(L/L☉) = 2, predict its linear luminosity.'],
+      values: Object.freeze({ 'hr-temperature': 5800, 'hr-luminosity': 2 }),
+      expected: 100, unit: 'L☉', tolerance: .5, digits: 1,
+      explanation: ['L/L☉ = 10² = 100；对数刻度上相差 2，等于线性光度相差 100 倍。', 'L/L☉ = 10² = 100; two units on the logarithmic scale mean a factor of 100 in linear luminosity.']
+    }),
+    kepler: Object.freeze({
+      prompt: ['圆轨道半长轴为 4 AU、系统总质量为 1 M☉。预测轨道周期。', 'A circular orbit has a semi-major axis of 4 AU and total mass 1 M☉. Predict its period.'],
+      values: Object.freeze({ 'orbit-distance': 4, 'orbit-mass': 1 }),
+      expected: 8, unit: 'yr', tolerance: .03, digits: 2,
+      explanation: ['P² = a³/M = 4³/1 = 64，因此 P = 8 年。', 'P² = a³/M = 4³/1 = 64, so P = 8 years.']
+    }),
+    magnitude: Object.freeze({
+      prompt: ['若 m − M = 5 mag，预测忽略消光时的距离。', 'If m − M = 5 mag, predict the distance when extinction is ignored.'],
+      values: Object.freeze({ 'apparent-mag': 10, 'absolute-mag': 5 }),
+      expected: 100, unit: 'pc', tolerance: .5, digits: 1,
+      explanation: ['5 = 5 log₁₀(d/10 pc)，所以 d/10 pc = 10，d = 100 pc。', '5 = 5 log₁₀(d/10 pc), so d/10 pc = 10 and d = 100 pc.']
+    }),
+    telescope: Object.freeze({
+      prompt: ['以 7 mm 人眼瞳孔为基准，预测 200 mm 口径的相对集光能力。', 'Relative to a 7 mm pupil, predict the light grasp of a 200 mm aperture.'],
+      values: Object.freeze({ 'telescope-aperture': 200 }),
+      expected: 816.3265, unit: '×', tolerance: 5, digits: 1,
+      explanation: ['集光比 = (200/7)² ≈ 816.3；集光随口径平方增长。', 'Light grasp = (200/7)² ≈ 816.3; it grows with the square of aperture.']
     })
   });
 
   const renderers = Object.create(null);
   const feedbackPairs = Object.create(null);
+  const comparisonVariables = Object.create(null);
+  const predictionState = Object.create(null);
   let initialized = false;
 
   function lizz() { return root.LIZZ || null; }
   function language() { return lizz()?.language === 'en' ? 'en' : 'zh'; }
   function choose(zh, en) { return language() === 'en' ? en : zh; }
+  function spectralClassification(temperature) {
+    const value = Number(temperature);
+    if (!Number.isFinite(value)) return null;
+    if (value >= 30000) return { code: 'O', zh: '蓝色', en: 'Blue', color: '#9db9ff' };
+    if (value >= 10000) return { code: 'B', zh: '蓝白色', en: 'Blue-white', color: '#b9d0ff' };
+    if (value >= 7500) return { code: 'A', zh: '白色', en: 'White', color: '#eef3ff' };
+    if (value >= 6000) return { code: 'F', zh: '黄白色', en: 'Yellow-white', color: '#fff0cf' };
+    if (value >= 5200) return { code: 'G', zh: '黄色', en: 'Yellow', color: '#ffe19a' };
+    if (value >= 3700) return { code: 'K', zh: '橙色', en: 'Orange', color: '#ffb779' };
+    return { code: 'M', zh: '橙红色', en: 'Orange-red', color: '#ef8b6d' };
+  }
   function astro() { return root.LIZZ_ASTRO; }
   function documentOrNull() { return typeof document === 'undefined' ? null : document; }
   function number(value, digits = 2) {
@@ -107,10 +203,14 @@
   }
   function row(label, baseline, current, delta) { return { label, baseline, current, delta }; }
 
-  function comparisonRows(id, values = baselineValues(id)) {
+  function comparisonRows(id, values = baselineValues(id), variable = null) {
     const A = astro();
-    const current = { ...baselineValues(id), ...values };
     const base = baselineValues(id);
+    const current = { ...base, ...values };
+    if (variable && INPUTS[id]?.[variable]) {
+      Object.keys(current).forEach(key => { current[key] = base[key]; });
+      current[variable] = values[variable] ?? base[variable];
+    }
     if (id === 'spectrum') {
       const peak = A.wienPeak(current.temperature); const basePeak = A.wienPeak(base.temperature);
       const alpha = A.dopplerWavelength(656.3, current['radial-velocity']); const baseAlpha = A.dopplerWavelength(656.3, base['radial-velocity']);
@@ -174,6 +274,49 @@
     return Object.values(INPUTS[id] || {}).map(spec => `${spec.label[language() === 'en' ? 1 : 0]}：${number(spec.min, 2)}–${number(spec.max, 2)}${spec.unit ? ` ${spec.unit}` : ''}`).join('；');
   }
 
+  function modelBoundaries(id) {
+    const model = MODELS[id];
+    if (!model) return null;
+    return {
+      model: model.model,
+      omissions: model.omissions.map(item => [...item]),
+      ranges: Object.entries(INPUTS[id] || {}).map(([key, spec]) => ({ key, min: spec.min, max: spec.max, step: spec.step, unit: spec.unit, label: [...spec.label] }))
+    };
+  }
+
+  function predictionScenario(id) {
+    const prediction = PREDICTIONS[id];
+    if (!prediction) return null;
+    return {
+      prompt: [...prediction.prompt],
+      values: { ...prediction.values },
+      expected: prediction.expected,
+      unit: prediction.unit,
+      tolerance: prediction.tolerance,
+      digits: prediction.digits,
+      explanation: [...prediction.explanation]
+    };
+  }
+
+  function verifyPrediction(id, value) {
+    const prediction = PREDICTIONS[id];
+    if (!prediction) return null;
+    if (value === null || value === undefined || (typeof value === 'string' && value.trim() === '') || !Number.isFinite(Number(value))) {
+      return { valid: false, correct: false, entered: null, expected: prediction.expected, unit: prediction.unit, tolerance: prediction.tolerance, digits: prediction.digits, explanation: [...prediction.explanation] };
+    }
+    const entered = Number(value);
+    return {
+      valid: true,
+      correct: Math.abs(entered - prediction.expected) <= prediction.tolerance,
+      entered,
+      expected: prediction.expected,
+      unit: prediction.unit,
+      tolerance: prediction.tolerance,
+      digits: prediction.digits,
+      explanation: [...prediction.explanation]
+    };
+  }
+
   function renderAssumptions(id) {
     const doc = documentOrNull();
     const copy = doc?.querySelector(`#lab-${id} .lab-copy`);
@@ -186,7 +329,8 @@
       copy.appendChild(node);
     }
     node.setAttribute('aria-labelledby', `lab-${id}-assumptions-title`);
-    node.innerHTML = `<p class="mini-label">MODEL BOUNDARIES</p><h4 id="lab-${id}-assumptions-title">${choose('模型假设与有效范围', 'Model assumptions and valid range')}</h4><dl><div><dt>${choose('单位与输入范围', 'Units and input range')}</dt><dd>${escapeHTML(inputRanges(id))}</dd></div><div><dt>${choose('采用的模型', 'Model used')}</dt><dd>${escapeHTML(model.model[language() === 'en' ? 1 : 0])}</dd></div><div><dt>${choose('不覆盖的内容', 'Not covered')}</dt><dd>${escapeHTML(model.limits[language() === 'en' ? 1 : 0])}</dd></div></dl>`;
+    const omissions = model.omissions.map(item => `<li>${escapeHTML(item[language() === 'en' ? 1 : 0])}</li>`).join('');
+    node.innerHTML = `<p class="mini-label">MODEL BOUNDARIES</p><h4 id="lab-${id}-assumptions-title">${choose('这个模型忽略了什么？', 'What does this model leave out?')}</h4><dl><div><dt>${choose('采用的模型', 'Model used')}</dt><dd>${escapeHTML(model.model[language() === 'en' ? 1 : 0])}</dd></div><div><dt>${choose('单位与输入范围', 'Units and input range')}</dt><dd>${escapeHTML(inputRanges(id))}</dd></div><div><dt>${choose('明确未覆盖', 'Explicitly not covered')}</dt><dd><ul class="lab-omissions">${omissions}</ul></dd></div></dl>`;
   }
 
   function renderComparison(id) {
@@ -200,9 +344,33 @@
       workbench.appendChild(node);
     }
     const values = Object.fromEntries(Object.entries(INPUTS[id]).map(([key]) => [key, Number(doc.getElementById(key)?.value)]));
-    const rows = comparisonRows(id, values);
+    const selected = comparisonVariables[id] || 'all';
+    const variable = selected === 'all' ? null : selected;
+    const rows = comparisonRows(id, values, variable);
+    const options = [`<option value="all">${choose('当前组合 · 所有参数', 'Current combination · all parameters')}</option>`]
+      .concat(Object.entries(INPUTS[id]).map(([key, spec]) => `<option value="${escapeHTML(key)}"${key === selected ? ' selected' : ''}>${escapeHTML(spec.label[language() === 'en' ? 1 : 0])}</option>`));
     node.setAttribute('aria-labelledby', `lab-${id}-comparison-title`);
-    node.innerHTML = `<div class="lab-comparison-heading"><p class="mini-label">BASELINE → CURRENT</p><h4 id="lab-${id}-comparison-title">${choose('基准与当前对比', 'Baseline versus current')}</h4><p>${choose('基准是本实验的初始参数；变化量相对基准计算。', 'The baseline is this lab’s initial parameter set; changes are calculated against it.')}</p></div><div class="lab-comparison-scroll"><table><caption class="sr-only">${choose('实验基准、当前结果与变化', 'Lab baseline, current result and change')}</caption><thead><tr><th scope="col">${choose('指标', 'Metric')}</th><th scope="col">${choose('基准', 'Baseline')}</th><th scope="col">${choose('当前', 'Current')}</th><th scope="col">${choose('变化', 'Change')}</th></tr></thead><tbody>${rows.map(item => `<tr><th scope="row">${escapeHTML(item.label[language() === 'en' ? 1 : 0])}</th><td>${escapeHTML(item.baseline)}</td><td>${escapeHTML(item.current)}</td><td class="${item.delta.startsWith('+') ? 'is-up' : item.delta.startsWith('−') ? 'is-down' : 'is-same'}">${escapeHTML(item.delta)}</td></tr>`).join('')}</tbody></table></div>`;
+    node.innerHTML = `<div class="lab-comparison-heading"><p class="mini-label">BASELINE → CURRENT</p><h4 id="lab-${id}-comparison-title">${choose('基准与当前对比', 'Baseline versus current')}</h4><p>${choose(variable ? '单变量模式只改变所选参数，其余参数锁定为基准，便于分离因果关系。' : '基准是本实验的初始参数；变化量相对基准计算。', variable ? 'Single-variable mode changes only the selected parameter and locks the others at baseline, isolating cause and effect.' : 'The baseline is this lab’s initial parameter set; changes are calculated against it.')}</p></div><label class="lab-comparison-control"><span>${choose('对照方式', 'Comparison mode')}</span><select data-lab-comparison="${escapeHTML(id)}">${options.join('')}</select></label><div class="lab-comparison-scroll"><table><caption class="sr-only">${choose('实验基准、当前结果与变化', 'Lab baseline, current result and change')}</caption><thead><tr><th scope="col">${choose('指标', 'Metric')}</th><th scope="col">${choose('基准', 'Baseline')}</th><th scope="col">${choose('当前', 'Current')}</th><th scope="col">${choose('变化', 'Change')}</th></tr></thead><tbody>${rows.map(item => `<tr><th scope="row">${escapeHTML(item.label[language() === 'en' ? 1 : 0])}</th><td>${escapeHTML(item.baseline)}</td><td>${escapeHTML(item.current)}</td><td class="${item.delta.startsWith('+') ? 'is-up' : item.delta.startsWith('−') ? 'is-down' : 'is-same'}">${escapeHTML(item.delta)}</td></tr>`).join('')}</tbody></table></div>`;
+  }
+
+  function renderPrediction(id) {
+    const doc = documentOrNull();
+    const workbench = doc?.querySelector(`#lab-${id} .lab-workbench`);
+    const prediction = PREDICTIONS[id];
+    if (!workbench || !prediction) return;
+    let node = workbench.querySelector('.lab-prediction');
+    if (!node) {
+      node = doc.createElement('section');
+      node.className = 'lab-prediction';
+      workbench.appendChild(node);
+    }
+    const current = predictionState[id] || (predictionState[id] = { value: '', result: null });
+    const result = current.result;
+    const resultMarkup = !result ? '' : !result.valid
+      ? `<p class="is-invalid">${choose('请先输入一个有限数值，再验证预测。', 'Enter a finite number before checking your prediction.')}</p>`
+      : `<p class="${result.correct ? 'is-correct' : 'is-review'}"><strong>${result.correct ? choose('预测与模型一致', 'Your prediction matches the model') : choose('预测与模型不一致', 'Your prediction differs from the model')}</strong> · ${choose('模型验证值', 'Model value')} ${number(result.expected, result.digits)} ${escapeHTML(result.unit)}</p><p>${escapeHTML(result.explanation[language() === 'en' ? 1 : 0])}</p><p class="fine-print">${choose(`本次输入 ${number(result.entered, result.digits)} ${result.unit}；判定容差 ±${number(result.tolerance, result.digits)} ${result.unit}。`, `Entered ${number(result.entered, result.digits)} ${result.unit}; acceptance tolerance ±${number(result.tolerance, result.digits)} ${result.unit}.`)}</p>`;
+    node.setAttribute('aria-labelledby', `lab-${id}-prediction-title`);
+    node.innerHTML = `<div class="lab-prediction-heading"><p class="mini-label">PREDICT → VERIFY</p><h4 id="lab-${id}-prediction-title">${choose('先预测，再让模型验证', 'Predict first, then verify with the model')}</h4><p>${escapeHTML(prediction.prompt[language() === 'en' ? 1 : 0])}</p></div><div class="lab-prediction-controls"><label><span>${choose('你的预测', 'Your prediction')}</span><input type="number" step="any" inputmode="decimal" data-lab-prediction="${escapeHTML(id)}" value="${escapeHTML(current.value)}" aria-label="${choose('输入你的预测数值', 'Enter your predicted value')}"></label><button class="button button-primary" type="button" data-verify-prediction="${escapeHTML(id)}">${choose('验证预测', 'Check prediction')}</button><button class="button button-ghost" type="button" data-load-prediction="${escapeHTML(id)}">${choose('载入情景并对照', 'Load scenario and compare')}</button></div><div class="lab-prediction-result" role="status" aria-live="polite" tabindex="-1">${resultMarkup}</div>`;
   }
 
   function refresh(id) {
@@ -216,6 +384,7 @@
     updateFeedback(id);
     renderAssumptions(id);
     renderComparison(id);
+    renderPrediction(id);
   }
   function refreshAll() { Object.keys(INPUTS).forEach(refresh); }
 
@@ -323,6 +492,14 @@
     renderLab(id);
     setFeedback(id, '已恢复本实验的基准参数。', 'This lab’s baseline parameters have been restored.');
   }
+  function loadPrediction(id) {
+    const prediction = PREDICTIONS[id];
+    if (!prediction) return;
+    Object.entries(prediction.values).forEach(([inputId, value]) => setPair(inputId, value));
+    comparisonVariables[id] = 'all';
+    renderLab(id);
+    setFeedback(id, '预测情景已载入；现在可以把模型结果与你的预测比较。', 'Scenario loaded. Compare the model result with your prediction.');
+  }
 
   function init(nextRenderers = {}) {
     const doc = documentOrNull();
@@ -331,6 +508,16 @@
     Object.assign(renderers, nextRenderers);
     Object.keys(INPUTS).forEach(ensureLab);
     doc.addEventListener('input', event => {
+      const predictionInput = event.target.closest('input[data-lab-prediction]');
+      if (predictionInput) {
+        const id = predictionInput.dataset.labPrediction;
+        const current = predictionState[id] || (predictionState[id] = { value: '', result: null });
+        current.value = predictionInput.value;
+        current.result = null;
+        const result = doc.querySelector(`#lab-${id} .lab-prediction-result`);
+        if (result) result.textContent = '';
+        return;
+      }
       const range = event.target.closest('input[data-lab-range]');
       if (range) {
         const numeric = doc.getElementById(`${range.dataset.labRange}-number`);
@@ -355,6 +542,14 @@
       clearError(numeric);
       renderLab(lab);
     });
+    doc.addEventListener('change', event => {
+      const select = event.target.closest('select[data-lab-comparison]');
+      if (!select) return;
+      const id = select.dataset.labComparison;
+      if (!INPUTS[id]) return;
+      comparisonVariables[id] = select.value === 'all' || INPUTS[id][select.value] ? select.value : 'all';
+      renderComparison(id);
+    });
     doc.addEventListener('focusout', event => {
       const numeric = event.target.closest('input[data-lab-number]');
       if (!numeric) return;
@@ -374,12 +569,25 @@
       }
     });
     doc.addEventListener('click', event => {
+      const verify = event.target.closest('[data-verify-prediction]');
+      if (verify) {
+        const id = verify.dataset.verifyPrediction;
+        const input = doc.querySelector(`input[data-lab-prediction="${CSS.escape(id)}"]`);
+        const current = predictionState[id] || (predictionState[id] = { value: '', result: null });
+        current.value = input?.value ?? current.value;
+        current.result = verifyPrediction(id, current.value);
+        renderPrediction(id);
+        doc.querySelector(`#lab-${id} .lab-prediction-result`)?.focus?.();
+        return;
+      }
+      const load = event.target.closest('[data-load-prediction]');
+      if (load) { loadPrediction(load.dataset.loadPrediction); return; }
       const reset = event.target.closest('[data-reset-lab]');
       if (reset) resetLab(reset.dataset.resetLab);
     });
   }
 
-  const api = Object.freeze({ init, refresh, refreshAll, resetLab, comparisonRows, normalized, baselineValues });
+  const api = Object.freeze({ init, refresh, refreshAll, resetLab, comparisonRows, normalized, baselineValues, spectralClassification, modelBoundaries, predictionScenario, verifyPrediction });
   root.LIZZ_LABS = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

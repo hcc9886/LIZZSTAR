@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const recognition = require('../js/recognition-lab.js');
 
 test('recognition module exports the browser API and loads without a document', () => {
-  assert.deepEqual(Object.keys(recognition).sort(), ['init', 'obstructionDecision', 'refresh', 'scoreGuessedLines']);
+  assert.deepEqual(Object.keys(recognition).sort(), ['compareGuessedLines', 'init', 'obstructionDecision', 'refresh', 'scoreGuessedLines']);
   assert.equal(recognition.init(), false);
   assert.equal(recognition.refresh(), false);
 });
@@ -68,6 +68,16 @@ test('line scoring ignores reversed edges, duplicates, self-pairs and malformed 
     guessedCount: 3,
     precision: 2 / 3,
     recall: 2 / 3
+  });
+});
+
+test('line comparison separates matched, extra and missed edges', () => {
+  const expected = [['a', 'b'], ['b', 'c'], ['c', 'd'], ['a', 'b']];
+  const guessed = [['b', 'a'], ['a', 'b'], ['b', 'c'], ['c', 'a'], ['a', 'c'], ['a', 'a'], ['broken']];
+  assert.deepEqual(recognition.compareGuessedLines(expected, guessed), {
+    matched: [['a', 'b'], ['b', 'c']],
+    extra: [['a', 'c']],
+    missed: [['c', 'd']]
   });
 });
 

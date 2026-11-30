@@ -14,12 +14,23 @@ class MemoryStorage {
   get length() { return this.data.size; }
 }
 
-function environment(initial = {}) {
+function environment(initial = {}, configure) {
   const storage = new MemoryStorage(initial);
+  if (configure) configure(storage);
   const context = { window: { localStorage: storage }, console, TextEncoder, Blob };
   vm.createContext(context);
   for (const file of ['js/schema.js', 'js/store.js']) vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context, { filename: file });
   return { storage, store: context.window.LIZZSTORE, schema: context.window.LIZZ_SCHEMA };
+}
+
+function unavailableEnvironment() {
+  const context = { window: {}, console, TextEncoder, Blob };
+  Object.defineProperty(context.window, 'localStorage', {
+    get() { const error = new Error('Storage denied'); error.name = 'SecurityError'; throw error; }
+  });
+  vm.createContext(context);
+  for (const file of ['js/schema.js', 'js/store.js']) vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context, { filename: file });
+  return context.window.LIZZSTORE;
 }
 
 const first = environment();
@@ -81,4 +92,27 @@ assert.equal(legacy.store.clear(), true);
 assert.equal(legacy.store.get('favorites').length, 0);
 assert.equal(legacy.storage.length, 0);
 assert.ok(legacy.store.usage().bytes >= 0);
-console.log('存储验收通过：迁移、清洗、隔离、预校验、配额回滚、旧备份与清除。');
+const unavailable = unavailableEnvironment();
+assert.equal(unavailable.available, false);
+assert.ok(unavailable.issues.includes('storage-unavailable'));
+assert.equal(unavailable.set('favorites', ['vega']), true);
+assert.deepEqual(Array.from(unavailable.get('favorites')), ['vega']);
+assert.deepEqual(Array.from(unavailable.exportBackup().favorites), ['vega']);
+assert.equal(unavailable.available, false);
+
+const quota = environment();
+const quotaBefore = quota.store.state;
+const quotaRaw = quota.storage.getItem('lizzstar-state-v4');
+quota.storage.failWrites = true;
+assert.equal(quota.store.set('favorites', ['arcturus']), false);
+assert.deepEqual(quota.store.state, quotaBefore);
+assert.equal(quota.storage.getItem('lizzstar-state-v4'), quotaRaw);
+assert.equal(quota.store.available, false);
+assert.ok(quota.store.issues.includes('save-failed'));
+quota.storage.failWrites = false;
+assert.equal(quota.store.set('favorites', ['vega']), true);
+assert.equal(quota.store.available, true);
+assert.equal(quota.store.issues.includes('save-failed'), false);
+assert.equal(quota.store.issues.includes('storage-unavailable'), false);
+
+console.log('存储验收通过：迁移、清洗、隔离、预校验、配额回滚、不可用存储内存降级、旧备份与清除。');

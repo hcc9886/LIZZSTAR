@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lizzstar-v1.3.0';
+const CACHE_NAME = 'lizzstar-v1.8.0';
 const PRECACHE = [
   './',
   './index.html',
@@ -27,6 +27,7 @@ const PRECACHE = [
   './data/photography.js',
   './data/photography-extra.js',
   './data/photography-pro.js',
+  './data/astronomy-expansion.js',
   './js/schema.js',
   './js/store.js',
   './js/core.js',
@@ -40,8 +41,11 @@ const PRECACHE = [
   './js/recognition-lab.js',
   './js/field-tools.js',
   './js/observing-kit.js',
+  './js/field-courses.js',
   './js/labs.js',
   './js/sky-tools.js',
+  './js/canvas-utils.js',
+  './js/celestial-guide.js',
   './js/sky-map.js',
   './js/a11y.js',
   './manifest.webmanifest',

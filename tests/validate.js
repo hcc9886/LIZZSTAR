@@ -10,7 +10,7 @@ const dataFiles = [
   'constellation-diagrams', 'constellation-diagrams-extra', 'constellation-diagrams-remaining',
   'stars-1', 'stars-2', 'stars-3', 'lessons', 'lessons-advanced', 'glossary',
   'library-1', 'library-2', 'foundation', 'topics', 'learning-map', 'mnemonics',
-  'photography', 'photography-extra', 'photography-pro'
+  'photography', 'photography-extra', 'photography-pro', 'astronomy-expansion'
 ];
 const errors = [];
 for (const name of dataFiles) {
@@ -38,7 +38,10 @@ count(D.constellations, 88, '星座'); count(D.stars, 68, '恒星'); count(D.les
 count(D.quotes, 17, '名言'); count(D.starWishes, 12, '星愿');
 count((D.constellations || []).filter(item => item.stars?.length), 88, '认星示意图');
 count(D.topics, 13, '跨学科专题');
-['constellations', 'stars', 'lessons', 'glossary', 'photographyGuides', 'articles', 'quotes', 'starWishes', 'cultures', 'topics'].forEach(key => unique(D[key] || [], key));
+count(D.spectralTypes, 7, '光谱型'); count(D.doubleStars, 8, '双星'); count(D.variableStars, 5, '变星');
+count(D.deepSkyObjects, 15, '深空速查'); count(D.planets, 11, '行星与矮行星'); count(D.postprocessingRoutes, 6, '后期路线'); count(D.fieldCourses, 3, '实测课程');
+count(D.lunarFeatures, 8, '月面目标'); count(D.galileanMoons, 4, '伽利略卫星');
+['constellations', 'stars', 'lessons', 'glossary', 'photographyGuides', 'articles', 'quotes', 'starWishes', 'cultures', 'topics', 'spectralTypes', 'doubleStars', 'variableStars', 'deepSkyObjects', 'planets', 'postprocessingRoutes', 'fieldCourses', 'lunarFeatures', 'galileanMoons'].forEach(key => unique(D[key] || [], key));
 bilingual(D.constellations, ['name', 'feature', 'finding', 'science', 'story'], '星座');
 bilingual(D.stars, ['name', 'feature', 'culture', 'physics', 'evolution', 'misconception', 'nameOrigin'], '恒星');
 bilingual(D.lessons, ['title', 'summary', 'task'], '课程');
@@ -49,6 +52,43 @@ bilingual(D.quotes, ['text', 'note'], '名言');
 bilingual(D.starWishes, ['text', 'source'], '星愿');
 bilingual(D.mnemonics, ['topic', 'title', 'phrase', 'explain'], '助记卡');
 bilingual(D.topics, ['title', 'kicker', 'summary', 'limitations'], '跨学科专题');
+bilingual(D.spectralTypes, ['name', 'temperature', 'colorName', 'memory'], '光谱型');
+bilingual(D.doubleStars, ['name', 'separation', 'telescope', 'finding', 'limitation', 'photography'], '双星');
+bilingual(D.variableStars, ['name', 'period', 'magnitudeRange', 'equipment', 'method', 'limitation', 'photography'], '变星');
+bilingual(D.deepSkyObjects, ['name', 'type', 'apparentSize', 'nakedEye', 'equipment', 'season', 'finding'], '深空速查');
+bilingual(D.planets, ['name', 'observation', 'telescope', 'photography', 'failure', 'memory'], '行星');
+bilingual(D.lunarFeatures, ['name', 'kind', 'bestPhase', 'equipment', 'finding', 'photography', 'limitation'], '月面目标');
+bilingual(D.galileanMoons, ['name', 'diameterKm', 'observation', 'limitation'], '伽利略卫星');
+(D.doubleStars || []).forEach(item => { if (typeof item.binocular !== 'boolean') errors.push(`双星/${item.id} 缺少双筒适用性`); });
+(D.doubleStars || []).concat(D.variableStars || []).forEach(item => {
+  if (!(Number.isFinite(item.ra) && item.ra >= 0 && item.ra < 24)) errors.push(`双变星/${item.id} 赤经无效`);
+  if (!(Number.isFinite(item.dec) && item.dec >= -90 && item.dec <= 90)) errors.push(`双变星/${item.id} 赤纬无效`);
+  if (!Number.isFinite(item.magnitude)) errors.push(`双变星/${item.id} 星等不是数值`);
+});
+(D.lunarFeatures || []).forEach(item => {
+  if (!(Number.isFinite(item.latitude) && item.latitude >= -90 && item.latitude <= 90)) errors.push(`月面目标/${item.id} 纬度无效`);
+  if (!(Number.isFinite(item.longitude) && item.longitude >= -180 && item.longitude <= 180)) errors.push(`月面目标/${item.id} 经度无效`);
+});
+(D.galileanMoons || []).forEach(item => {
+  if (!(Number.isFinite(item.periodDays) && item.periodDays > 0)) errors.push(`伽利略卫星/${item.id} 周期无效`);
+  if (!/^#[0-9a-f]{6}$/i.test(item.color || '')) errors.push(`伽利略卫星/${item.id} 颜色无效`);
+});
+const expansionConstellationIds = new Set((D.constellations || []).map(item => item.id));
+(D.deepSkyObjects || []).forEach(item => { if (!expansionConstellationIds.has(item.constellationId)) errors.push(`深空/${item.id} 星座无效`); });
+(D.doubleStars || []).concat(D.variableStars || []).forEach(item => { if (!expansionConstellationIds.has(item.constellationId)) errors.push(`双变星/${item.id} 星座无效`); });
+(D.postprocessingRoutes || []).forEach(route => {
+  ['steps', 'parameters', 'errors'].forEach(field => {
+    if (!Array.isArray(route[field]) || route[field].length < 3 || !Array.isArray(route[`${field}En`]) || route[field].length !== route[`${field}En`].length) errors.push(`后期路线/${route.id}/${field} 双语条目不足`);
+  });
+  bilingual([route], ['name', 'toolLabel'], '后期路线');
+  if (!route.target || !route.tool) errors.push(`后期路线/${route.id} 缺少工具链接`);
+});
+(D.fieldCourses || []).forEach(course => {
+  bilingual([course], ['name', 'duration', 'equipment', 'validation', 'discussion'], '实测课程');
+  if (!Array.isArray(course.steps) || course.steps.length < 5 || !Array.isArray(course.stepsEn) || course.steps.length !== course.stepsEn.length) errors.push(`实测课程/${course.id} 步骤双语不足`);
+  if (!Array.isArray(course.fields) || course.fields.length < 4) errors.push(`实测课程/${course.id} 记录字段不足`);
+  course.fields.forEach(field => bilingual([field], ['label', 'description'], `实测课程/${course.id} 字段`));
+});
 (D.topics || []).forEach(topic => {
   if (!Array.isArray(topic.sections) || topic.sections.length < 4 || topic.sections.some(section => !section.heading || !section.headingEn || !section.body || !section.bodyEn)) errors.push(`专题/${topic.id} 章节双语不完整`);
   if (!Array.isArray(topic.takeaways) || !Array.isArray(topic.takeawaysEn) || topic.takeaways.length !== topic.takeawaysEn.length) errors.push(`专题/${topic.id} 要点双语不完整`);
@@ -160,17 +200,46 @@ function visitLesson(id, stack = []) {
 const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const htmlIds = [...index.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
 if (new Set(htmlIds).size !== htmlIds.length) errors.push('index.html 存在重复元素 ID');
+const celestialIds = ['celestial', 'spectral-type-grid', 'double-star-grid', 'variable-star-grid', 'planet-window-select', 'planet-window-result', 'phase-planet-select', 'phase-offset', 'phase-offset-value', 'phase-visual', 'phase-metrics', 'phase-summary', 'planet-card-grid', 'jupiter-moon-diagram', 'jupiter-moon-list', 'lunar-feature-diagram', 'lunar-libration', 'lunar-feature-grid'];
+celestialIds.forEach(id => { if (!htmlIds.includes(id)) errors.push(`天体导览缺少元素 #${id}`); });
+if (!index.includes('<script src="js/celestial-guide.js" defer></script>')) errors.push('天体导览脚本未接入 index.html');
+if (!index.includes('二十八种探索入口') || index.includes('二十四种探索入口')) errors.push('主题入口数量文案未更新为 28');
+const celestialSource = fs.readFileSync(path.join(root, 'js/celestial-guide.js'), 'utf8');
+for (const match of celestialSource.matchAll(/getElementById\('([^']+)'\)/g)) {
+  if (!htmlIds.includes(match[1])) errors.push(`天体导览引用不存在的元素 #${match[1]}`);
+}
+const swSource = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+if (!swSource.includes("'./js/celestial-guide.js'")) errors.push('Service Worker 未预缓存天体导览模块');
+if (!swSource.includes('lizzstar-v1.8.0') || /lizzstar-v1\.[0-7]\./.test(swSource)) errors.push('Service Worker 缓存版本未提升至 1.8.0');
+const motionIds = ['meteor-layer', 'wish-meteor', 'wish-motion-note', 'binary-motion-toggle', 'binary-motion-note', 'kepler-motion-toggle', 'kepler-motion-note'];
+motionIds.forEach(id => { if (!htmlIds.includes(id)) errors.push(`动效控制缺少元素 #${id}`); });
+const coreSource = fs.readFileSync(path.join(root, 'js/core.js'), 'utf8');
+const styleSource = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
 const appSource = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+if (!coreSource.includes('prefersReducedMotion') || !coreSource.includes('onMotionChange')) errors.push('共享核心缺少减少动态效果 API');
+if (!appSource.includes("kind === 'gravity' ? 'binaryMotion' : 'keplerMotion'")) errors.push('轨道播放状态未正确映射');
+if (!styleSource.includes('@media (prefers-reduced-motion: no-preference)') || !styleSource.includes('@media (prefers-reduced-motion: reduce)')) errors.push('连线生长或持续动画缺少减少动态效果规则');
 const dynamicIds = new Set(['lesson-quiz-result']);
 for (const match of appSource.matchAll(/\$\('#([A-Za-z][\w-]*)'\)/g)) {
   if (!htmlIds.includes(match[1]) && !dynamicIds.has(match[1])) errors.push(`app.js 引用了不存在的元素 #${match[1]}`);
 }
 vm.runInContext(fs.readFileSync(path.join(root, 'data.js'), 'utf8'), context, { filename: path.join(root, 'data.js') });
+const mergedData = context.window.LIZZSTAR_DATA || {};
+const mergedDeepSky = mergedData.deepSky || [];
+if (mergedDeepSky.length < 15) errors.push('合并后深空目录少于 15 个目标');
+const coordinateDeepSky = mergedDeepSky.filter(item => Number.isFinite(item.ra) && Number.isFinite(item.dec));
+if (coordinateDeepSky.length < 15) errors.push('合并后深空目录少于 15 个带坐标目标');
+const pleiades = mergedDeepSky.find(item => item.id === 'M45');
+if (!pleiades || pleiades.dec !== 24.117 || !pleiades.summary || !pleiades.equipment) errors.push('M45 坐标或叙事/器材字段合并不完整');
+if (!['M13', 'M57', 'NGC869-884'].every(id => mergedDeepSky.some(item => item.id === id))) errors.push('深空目录缺少 M13、M57 或双星团');
+const skySource = fs.readFileSync(path.join(root, 'js/sky-map.js'), 'utf8');
+if (!skySource.includes('id="sky-comparison-title"')) errors.push('双纬度对照缺少可访问标题 ID');
+if (!appSource.includes("document.addEventListener('lizz:open-reference'")) errors.push('星图深空/行星目标缺少档案入口');
 const meta = context.window.LIZZSTAR_DATA?.meta || {};
 if (meta.name !== 'LIZZSTAR') errors.push('数据品牌不是 LIZZSTAR');
 if (meta.subtitle !== '每一颗星，都有来处，也都以不同的形式熠熠生辉') errors.push('指定浪漫副标题被改动');
 if (!(meta.version >= 3)) errors.push('数据版本未更新');
-const publicSources = ['index.html', 'app.js', 'styles.css', 'data.js', 'js/core.js', 'js/astro.js', 'js/schema.js', 'js/store.js', 'js/ephemeris.js', 'js/photo-planner.js', 'js/photo-workflow.js', 'js/almanac.js', 'js/sky-tools.js', 'js/sky-map.js', 'js/recognition-lab.js', 'js/field-tools.js', 'js/observing-kit.js', 'js/labs.js', ...dataFiles.map(name => `data/${name}.js`)];
+const publicSources = ['index.html', 'app.js', 'styles.css', 'data.js', 'js/core.js', 'js/astro.js', 'js/schema.js', 'js/store.js', 'js/canvas-utils.js', 'js/ephemeris.js', 'js/celestial-guide.js', 'js/photo-planner.js', 'js/photo-workflow.js', 'js/almanac.js', 'js/sky-tools.js', 'js/sky-map.js', 'js/recognition-lab.js', 'js/field-tools.js', 'js/field-courses.js', 'js/observing-kit.js', 'js/labs.js', ...dataFiles.map(name => `data/${name}.js`)];
 publicSources.forEach(file => {
   const source = fs.readFileSync(path.join(root, file), 'utf8');
   if (/trae-api-cn|text_to_image/i.test(source)) errors.push(`${file} 仍含远程生成图`);
