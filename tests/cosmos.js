@@ -33,4 +33,13 @@ test('尺度函数对滑块整段范围返回有限值', () => {
   }
 });
 
+test('宇宙时间线包含七个事件且年龄递减', () => {
+  assert.equal(COSMOS.timeline.length, 7);
+  const ids = COSMOS.timeline.map(item => item.id);
+  assert.deepEqual(ids, ['big-bang', 'first-stars', 'solar-system', 'earth', 'life', 'cambrian', 'humans']);
+  COSMOS.timeline.forEach(item => {
+    assert.ok(item.age[0] && item.age[1] && item.label[0] && item.detail[0]);
+  });
+});
+
 console.log(`尺度与误解卡验收通过：${passed} 项。`);

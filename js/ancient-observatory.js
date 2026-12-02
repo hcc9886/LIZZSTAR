@@ -53,6 +53,30 @@ window.LIZZ_ANCIENT = (() => {
       source: ['《汉书·天文志》等历代日食记录；中国古代有连续而系统的日食观测。', 'Hanshu “Treatise on Astronomy” and other dynastic eclipse records; China has a long, systematic record of solar eclipses.']
     },
     {
+      id: 'guest-star',
+      title: ['客星出紫微', 'A guest star in the Ziwei enclosure'],
+      observation: ['紫微垣附近出现一颗原先星图上没有的亮星，数周至数月后消失。古代称之为“客星”，并记录它的颜色、位置与停留时间。', 'A bright star not on the existing charts appears near the Ziwei enclosure and fades over weeks or months. Historical observers called it a “guest star” and recorded its colour, position and duration.'],
+      omen: ['客星被视为非常之变。出现在紫微垣附近，常与朝廷重大变故、君主安危或改元相连；占辞会随颜色和位置变化。', 'A guest star was treated as an extraordinary change. Near the Ziwei enclosure it was often linked to major court upheaval, the ruler’s safety or a change of era, with readings varying by colour and position.'],
+      modern: ['“客星”可能是新星、超新星、彗星或变星。1054 年的天关客星对应超新星 SN 1054 与今天的蟹状星云，但它不在紫微垣；现代天文学用光谱和光变曲线分类，而不是占辞。', 'A “guest star” could be a nova, supernova, comet or variable star. The 1054 guest star corresponds to supernova SN 1054 and today’s Crab Nebula, though it was not in the Ziwei enclosure; modern astronomy classifies such events by spectra and light curves, not omens.'],
+      source: ['《宋史·天文志》《宋会要》等历代客星记录；1054 年客星是中国古代最著名的超新星记录之一。', 'Dynastic records such as the Songshi “Treatise on Astronomy” and Song Huiyao; the 1054 guest star is one of China’s best-known supernova records.']
+    },
+    {
+      id: 'venus-day',
+      title: ['太白昼见', 'Venus visible in daylight'],
+      observation: ['金星在白天也能被找到：当它离太阳足够远、天空通透时，可在建筑阴影中避开太阳方向观测。古代记录其位置、颜色与持续时间。', 'Venus can be found in daylight when it is far enough from the Sun and the sky is transparent, observing from shade and away from the Sun. Historical records noted its position, colour and duration.'],
+      omen: ['太白主兵象。太白昼见常被解释为强臣、兵革将起或君权受侵，是传统星占中备受关注的反常天象。', 'Venus was associated with military affairs. Daylight visibility was often read as a powerful minister, impending war or an assault on royal authority, making it a closely watched anomaly.'],
+      modern: ['金星足够亮时确实可在白天看到，关键是离日角、大气透明度与避开直射阳光；绝不能把望远镜对准太阳方向。它与人间政治没有因果关系。', 'Venus is genuinely visible in daylight when its elongation, atmospheric transparency and shielding from direct sunlight allow it. It has no causal link to politics.'],
+      source: ['《史记·天官书》《晋书·天文志》等太白占辞；古代对金星昼见的记录与军事、朝政语境紧密相连。', 'Venus omen texts in the Shiji “Book of Heavenly Offices” and Jinshu “Treatise on Astronomy”; records were closely tied to military and court contexts.']
+    },
+    {
+      id: 'moon-antares',
+      title: ['月掩心宿', 'The Moon occults Antares'],
+      observation: ['月球从心宿二（天蝎座α）前方经过并短暂遮挡它。掩食发生在月球运行路径与恒星方向重合时。', 'The Moon passes in front of Antares (Alpha Scorpii) and briefly occults it when the lunar path aligns with the star.'],
+      omen: ['心宿象征明堂与天王。月掩心宿常被解释为君主、将相或礼制将有变动，是传统星占中的重大征兆。', 'The Heart mansion stood for the Hall of Light and the heavenly king. Lunar occultation of Antares was often read as change for the ruler, ministers or ritual order.'],
+      modern: ['月掩星是月球视运动造成的视线遮挡，可用于测量月球边缘地形与恒星位置；心宿二本身不会因被遮挡而改变。', 'A lunar occultation is a line-of-sight event caused by the Moon’s apparent motion, useful for measuring lunar limb topography and stellar positions; Antares itself is unchanged.'],
+      source: ['《晋书·天文志》《开元占经》等月占材料；心宿在传统星官中具有核心象征地位。', 'Lunar omen materials such as the Jinshu “Treatise on Astronomy” and Kaiyuan Zhanjing; the Heart mansion held a central symbolic place in traditional astronomy.']
+    },
+    {
       id: 'meteor',
       title: ['流星贯斗', 'A meteor crosses the Dipper'],
       observation: ['一颗亮流星划过北斗附近，持续不过数秒。古代记录会注明颜色、方向与是否有声。', 'A bright meteor crosses near the Big Dipper for only a few seconds. Historical records noted colour, direction and whether it made a sound.'],

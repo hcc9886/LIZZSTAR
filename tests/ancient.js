@@ -9,7 +9,7 @@ const test = (name, fn) => { fn(); passed += 1; console.log(`ok ${passed} - ${na
 
 test('包含七个历史天象条目与稳定 ID', () => {
   const ids = ANCIENT.omens.map(item => item.id).sort();
-  assert.deepEqual(ids, ['comet', 'eclipse', 'five', 'meteor', 'moon-mao', 'yinghuo', 'ziwei']);
+  assert.deepEqual(ids, ['comet', 'eclipse', 'five', 'guest-star', 'meteor', 'moon-antares', 'moon-mao', 'venus-day', 'yinghuo', 'ziwei']);
 });
 
 test('每条都有中英双语的天象、古义、今解与来源', () => {
@@ -25,6 +25,14 @@ test('古义与今解分开陈述，现代解释含科学机制', () => {
   for (const item of ANCIENT.omens) {
     assert.notEqual(item.omen[1], item.modern[1], item.id);
     assert.ok(item.modern[1].length > 40, item.id);
+  }
+});
+
+test('新增客星、太白昼见与月掩心宿', () => {
+  for (const id of ['guest-star', 'venus-day', 'moon-antares']) {
+    const item = ANCIENT.omens.find(entry => entry.id === id);
+    assert.ok(item, id);
+    assert.match(item.modern[0], /新星|超新星|金星|月球|掩星/);
   }
 });
 

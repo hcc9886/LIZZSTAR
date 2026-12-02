@@ -173,6 +173,7 @@ test('钦天监夜值已接线且明确区分历史叙事与科学解释', () =>
 test('尺度可视化与常见误解卡已接线', () => {
   assert.match(index, /id="cosmos-slider"/);
   assert.match(index, /id="misconception-grid"/);
+  assert.match(index, /id="cosmic-timeline-list"/);
   assert.match(index, /<script src="js\/cosmos.js" defer><\/script>/);
   assert.match(read('js/cosmos.js'), /MISCONCEPTIONS/);
   assert.match(read('app.js'), /LIZZ_COSMOS/);

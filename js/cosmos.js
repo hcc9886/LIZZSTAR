@@ -13,6 +13,22 @@ window.LIZZ_COSMOS = (() => {
     { log: 22.5, label: ['本星系群', 'Local Group'] },
     { log: 26.94, label: ['可观测宇宙', 'Observable universe'] }
   ];
+  const TIMELINE = [
+    { id: 'big-bang', age: ['138 亿年前', '13.8 billion years ago'], label: ['大爆炸', 'Big Bang'], detail: ['宇宙从极热极密状态开始膨胀；它不是“在已有空间里炸开”，而是空间本身在膨胀。', 'The universe expanded from a hot, dense state; it did not explode into existing space—space itself expanded.'] },
+    { id: 'first-stars', age: ['136 亿年前', '13.6 billion years ago'], label: ['第一代恒星', 'First stars'], detail: ['最早的大质量恒星点燃，开始把氢和氦合成更重元素；它们为后来的行星与生命准备材料。', 'The first massive stars ignited and began forging heavier elements from hydrogen and helium, preparing material for later planets and life.'] },
+    { id: 'solar-system', age: ['46 亿年前', '4.6 billion years ago'], label: ['太阳系形成', 'Solar System forms'], detail: ['太阳与行星从分子云坍缩形成；太阳只是银河系中数千亿颗恒星之一。', 'The Sun and planets formed from a collapsing molecular cloud; the Sun is one of hundreds of billions of stars in the Milky Way.'] },
+    { id: 'earth', age: ['45.4 亿年前', '4.54 billion years ago'], label: ['地球形成', 'Earth forms'], detail: ['地球在年轻太阳周围吸积成形，随后经历撞击、熔融与冷却，逐渐出现海洋与大气。', 'Earth accreted around the young Sun, then underwent impacts, melting and cooling before oceans and an atmosphere emerged.'] },
+    { id: 'life', age: ['38 亿年前', '3.8 billion years ago'], label: ['最早生命证据', 'Earliest life evidence'], detail: ['古老岩石与同位素记录提示，至少约 35–38 亿年前已有生命活动；早期生命如何起源仍是研究前沿。', 'Ancient rocks and isotopic records suggest life was active by at least 3.5–3.8 billion years ago; how it originated remains a research frontier.'] },
+    { id: 'cambrian', age: ['5.4 亿年前', '540 million years ago'], label: ['寒武纪生命大爆发', 'Cambrian explosion'], detail: ['动物体型与生态位迅速多样化，化石记录中出现了大量现代动物门类的早期代表。', 'Animal body plans and ecological roles diversified rapidly, with early representatives of many modern phyla appearing in the fossil record.'] },
+    { id: 'humans', age: ['30 万年前', '300,000 years ago'], label: ['智人出现', 'Homo sapiens appears'], detail: ['现代人类在非洲演化出现；与 138 亿年的宇宙史相比，这只是最后一瞬。', 'Modern humans evolved in Africa—merely the last instant of a 13.8-billion-year cosmic history.'] }
+  ];
+
+  function renderTimeline() {
+    const list = document.getElementById('cosmic-timeline-list');
+    if (!list) return;
+    list.innerHTML = TIMELINE.map(item => `<li><span class="timeline-age">${esc(choose(...item.age))}</span><span class="timeline-dot" aria-hidden="true"></span><div><strong>${esc(choose(...item.label))}</strong><p>${esc(choose(...item.detail))}</p></div></li>`).join('');
+  }
+
   const MISCONCEPTIONS = [
     {
       wrong: ['北极星是夜空中最亮的星。', 'Polaris is the brightest star in the night sky.'],
@@ -75,6 +91,7 @@ window.LIZZ_COSMOS = (() => {
       const aria = choose(`十的 ${log.toFixed(1)} 次方米`, `10 to the power ${log.toFixed(1)} metres`);
       output.innerHTML = `<strong aria-label="${esc(aria)}">10<sup>${log.toFixed(1)}</sup> m</strong><span>${esc(info.length)} · ${esc(choose(...info.nearest.label))}</span><small>${esc(choose('光穿过这段距离约需', 'Light takes about'))} ${esc(info.light)}</small>`;
     }
+    renderTimeline();
     const grid = document.getElementById('misconception-grid');
     if (grid) {
       grid.innerHTML = MISCONCEPTIONS.map(item => `<article class="misconception-card"><p class="mini-label">${choose('常见误解', 'MISCONCEPTION')}</p><p class="misconception-wrong">${esc(choose(...item.wrong))}</p><p class="misconception-right"><strong>${choose('正确说法', 'Correct')}</strong> ${esc(choose(...item.right))}</p><p class="fine-print">${esc(choose(...item.why))}</p></article>`).join('');
@@ -87,7 +104,7 @@ window.LIZZ_COSMOS = (() => {
     render();
   }
 
-  const api = { scaleAt, formatLength, formatDuration, render, init };
+  const api = { scaleAt, formatLength, formatDuration, timeline: TIMELINE, render, init };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   return api;
 })();

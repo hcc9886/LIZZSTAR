@@ -148,6 +148,8 @@ window.LIZZ = (() => {
     '月食': 'Lunar eclipse', '流星雨': 'Meteor shower', '2026 天象日历尚未载入。': 'The 2026 sky calendar has not loaded.',
     '星空游戏': 'Sky games', '把认星变成可验证的小挑战': 'Turn star recognition into checkable challenges',
     '从地球到可观测宇宙': 'From Earth to the observable universe',
+    '宇宙时间线': 'Cosmic timeline',
+    '按时间顺序压缩到一屏；间距不代表真实比例，越早的事件越靠近起点。': 'Seven events compressed into one screen in time order; spacing is not to scale and earlier events sit nearer the start.',
     '对数尺度滑动条：每一格约代表 10 倍尺度。视觉与距离均为教学近似，不是按比例的真实模型。': 'A logarithmic slider: each step is about a factor of ten. Visuals and distances are teaching approximations, not a scale model.',
     '尺度（对数，米）': 'Scale (log, metres)', '常见误解卡': 'Misconception cards', '错在哪 + 正确说法': 'What is wrong + the correct statement',
     '钦天监夜值': 'Imperial Observatory night watch',
