@@ -150,6 +150,7 @@ window.LIZZ = (() => {
     '恒星视差原理示意图': 'Diagram of stellar parallax', '银河与山峦构成的程序化浪漫星空插画': 'Procedural romantic night-sky illustration with the Milky Way and mountains',
     '本地近似计算，非精密星历/导航用途。目录 J2000 坐标经本地 astronomy-engine 岁差与章动转换；不是完整天球星表。未建模地形、建筑、天气、云量、光害、个人视力与大气消光，不可用于望远镜自动指向或导航。': 'Local approximate calculation, not a precision ephemeris or for navigation. Catalogue J2000 coordinates are precessed and nutated locally with astronomy-engine; this is not a full star catalogue. Terrain, buildings, weather, cloud, skyglow, eyesight and atmospheric extinction are not modelled, and the result must not be used for automated telescope pointing or navigation.',
     '清除全部本机数据': 'Clear all local data',
+    '开启后每分钟按设备当前时间刷新星图；页面隐藏时暂停，手动修改时间会关闭。只更新星图，天历与行星窗口仍需手动重算。': 'When enabled, the sky map refreshes every minute from the device clock. It pauses while the page is hidden and stops when you edit the time. Only the map updates; the almanac and planet windows still need a manual recalculation.',
     '收藏、课程、测验、观测、故事、能力护照与摄影计划都仅保存在当前浏览器。导出 UserV4 JSON 可备份或迁移；导入会先完整校验，再一次性替换。': 'Favourites, lessons, quizzes, observations, stories, the ability passport and photography plans stay in this browser. Export UserV4 JSON to back up or migrate; imports are fully validated before replacing any data.',
     '搜索': 'Search', '开始探索星空': 'Explore the stars', '学习四季认星': 'Learn seasonal stars',
     '向下探索': 'Scroll to explore', '每一颗星，都有来处': 'Every star has an origin',

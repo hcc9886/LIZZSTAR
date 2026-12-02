@@ -107,4 +107,18 @@ test('术语卡片标题层级由隐藏 h3 引导', () => {
   assert.match(index, /<h3 class="sr-only">术语卡片列表<\/h3>\s*<div class="glossary-grid"/);
 });
 
+test('实时星图模式具备暂停、隐藏页保护与手动编辑退出', () => {
+  const button = index.match(/<button[^>]*id="sky-live"[^>]*>/);
+  assert.ok(button, '缺少 #sky-live 控件');
+  assert.match(button[0], /aria-pressed="false"/);
+  assert.match(button[0], /aria-describedby="sky-live-help"/);
+  assert.match(index, /id="sky-live-help"/);
+  const sky = read('js/sky-map.js');
+  assert.match(sky, /setInterval\(tickLive, 60000\)/);
+  assert.match(sky, /document\.hidden/);
+  assert.match(sky, /if \(live\) stopLive\(\)/);
+  assert.match(sky, /visibilitychange/);
+  assert.ok(dictionary['开启后每分钟按设备当前时间刷新星图；页面隐藏时暂停，手动修改时间会关闭。只更新星图，天历与行星窗口仍需手动重算。']);
+});
+
 console.log(`UI 回归验收通过：${passed} 项。`);

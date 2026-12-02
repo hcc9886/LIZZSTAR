@@ -170,8 +170,9 @@
           <label>目标类型<select id="sky-target-types"><option value="all" selected>全部目录目标</option><option value="stars">仅恒星</option><option value="deep-sky">仅深空</option><option value="planets">仅行星</option><option value="moon">仅月球</option></select></label>
           <label>视星等上限（数值越小越亮）<input id="sky-max-mag" type="number" min="-30" max="30" step="0.1" value="12" required></label>
           <label>对照纬度（可选，北正南负）<input id="sky-compare-lat" type="number" min="-90" max="90" step="0.0001" placeholder="留空则不比较"></label>
-          <div class="sky-control-actions"><button class="button button-primary" type="submit">更新此刻星图</button><button class="button button-ghost" id="sky-geolocate" type="button">使用我的位置</button><button class="text-button" id="sky-now" type="button">回到当前时间</button></div>
+          <div class="sky-control-actions"><button class="button button-primary" type="submit">更新此刻星图</button><button class="button button-ghost" id="sky-geolocate" type="button">使用我的位置</button><button class="button button-ghost" id="sky-live" type="button" aria-pressed="false" aria-describedby="sky-live-help">实时更新</button><button class="text-button" id="sky-now" type="button">回到当前时间</button></div>
         </form>
+        <p class="fine-print sky-live-help" id="sky-live-help">开启后每分钟按设备当前时间刷新星图；页面隐藏时暂停，手动修改时间会关闭。只更新星图，天历与行星窗口仍需手动重算。</p>
         <p class="sky-status" id="sky-status" role="status"></p>
         <div class="tonight-layout">
           <div class="tonight-map-card"><div class="card-topline"><span id="sky-map-caption">精选亮星近似星图</span><span class="live-indicator">本地计算</span></div><canvas id="tonight-map" width="900" height="900" tabindex="0" role="group" aria-describedby="tonight-map-help" aria-label="根据时间地点计算的可见亮星星图">浏览器不支持画布，请使用右侧可见目标列表。</canvas><p class="map-keyboard-help" id="tonight-map-help">键盘：聚焦星图后用方向键选择亮星，按回车打开档案；右侧列表提供等价入口。</p><p class="sr-only" id="tonight-keyboard-status" role="status" aria-live="polite"></p><div class="map-legend"><span>外圈：地平线</span><span>中心：天顶</span><span>北在上、东在左，符合仰视天空方向</span></div></div>

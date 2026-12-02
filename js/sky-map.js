@@ -12,6 +12,9 @@ window.LIZZ_SKY = (() => {
   let keyboardCursor = -1;
   let revision = 0;
   let touchGuard = null;
+  let live = false;
+  let liveTimer = null;
+  let liveLast = null;
   const cities = {
     beijing: [39.9042, 116.4074, '北京', 'Beijing'], shanghai: [31.2304, 121.4737, '上海', 'Shanghai'],
     guangzhou: [23.1291, 113.2644, '广州', 'Guangzhou'], chengdu: [30.5728, 104.0668, '成都', 'Chengdu'],
@@ -74,7 +77,7 @@ window.LIZZ_SKY = (() => {
     else document.dispatchEvent(new CustomEvent('lizz:open-reference', { detail: { type: target.type, id: target.id } }));
   }
 
-  function render() {
+  function render(quiet = false) {
     if (!DATA?.stars?.length) return;
     const input = settings();
     if (!validate(input)) return;
@@ -89,11 +92,15 @@ window.LIZZ_SKY = (() => {
     const city = cities[$('sky-city').value];
     const place = city ? LIZZ.choose(city[2], city[3]) : choose('手动地点', 'Custom location');
     const time = new Intl.DateTimeFormat(LIZZ.language === 'en' ? 'en-GB' : 'zh-CN', { dateStyle: 'medium', timeStyle: 'short' }).format(input.date);
-    $('sky-map-caption').textContent = `${place} · ${time}`;
-    $('sky-status').textContent = choose(
-      `已按 ${place}（${input.latitude.toFixed(4)}°, ${input.longitude.toFixed(4)}°）筛选 ${result.counts.total} 个目录目标；所有运算均在本机完成。`,
-      `Filtered ${result.counts.total} catalogue targets for ${place} (${input.latitude.toFixed(4)}°, ${input.longitude.toFixed(4)}°). All processing stays on this device.`
-    );
+    $('sky-map-caption').textContent = `${place} · ${time}${live ? ` · ${choose('实时', 'Live')}` : ''}`;
+    if (!quiet) {
+      const liveSuffix = live ? ` ${choose(`实时更新中（${liveLast}），每分钟刷新。`, `Live update on (${liveLast}), refreshed every minute.`)}` : '';
+      $('sky-status').textContent = choose(
+        `已按 ${place}（${input.latitude.toFixed(4)}°, ${input.longitude.toFixed(4)}°）筛选 ${result.counts.total} 个目录目标；所有运算均在本机完成。`,
+        `Filtered ${result.counts.total} catalogue targets for ${place} (${input.latitude.toFixed(4)}°, ${input.longitude.toFixed(4)}°). All processing stays on this device.`
+      ) + liveSuffix;
+    }
+    updateLiveControls();
   }
 
   function draw(all, input) {
@@ -240,6 +247,59 @@ window.LIZZ_SKY = (() => {
 
   function setNow() { $('sky-time').value = localInputValue(new Date()); $('sky-timezone').value = 'local'; markChanged('now'); render(); }
 
+  function liveClock(date = new Date()) {
+    return new Intl.DateTimeFormat(LIZZ.language === 'en' ? 'en-GB' : 'zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(date);
+  }
+
+  function updateLiveControls() {
+    const button = $('sky-live');
+    if (!button) return;
+    button.setAttribute('aria-pressed', String(live));
+    button.textContent = live ? choose('暂停实时', 'Pause live') : choose('实时更新', 'Live update');
+  }
+
+  function clearLiveCaption() {
+    const caption = $('sky-map-caption');
+    if (caption) caption.textContent = caption.textContent.replace(/ · (实时|Live)$/, '');
+  }
+
+  function stopLive() {
+    if (!live) return;
+    live = false;
+    if (liveTimer) { clearInterval(liveTimer); liveTimer = null; }
+    updateLiveControls();
+    clearLiveCaption();
+    $('sky-status').textContent = choose('实时更新已暂停；修改时间后请重新计算。', 'Live update paused; recalculate after editing the time.');
+  }
+
+  function tickLive() {
+    if (!live || document.hidden) return;
+    const now = new Date();
+    $('sky-time').value = localInputValue(now);
+    liveLast = liveClock(now);
+    markChanged('live');
+    render(true);
+  }
+
+  function setLive(next) {
+    const on = Boolean(next);
+    if (on === live) return;
+    live = on;
+    updateLiveControls();
+    if (!on) {
+      if (liveTimer) { clearInterval(liveTimer); liveTimer = null; }
+      render();
+      return;
+    }
+    const now = new Date();
+    $('sky-time').value = localInputValue(now);
+    $('sky-timezone').value = 'local';
+    liveLast = liveClock(now);
+    markChanged('live');
+    render();
+    liveTimer = setInterval(tickLive, 60000);
+  }
+
   function initialize(data, onOpenStar) {
     DATA = data; openStar = onOpenStar;
     if (!$('sky-form')) return;
@@ -263,8 +323,8 @@ window.LIZZ_SKY = (() => {
       });
       render();
     });
-    $('sky-time').addEventListener('input', () => markChanged('time'));
-    $('sky-timezone').addEventListener('change', () => markChanged('timezone'));
+    $('sky-time').addEventListener('input', () => { if (live) stopLive(); markChanged('time'); });
+    $('sky-timezone').addEventListener('change', () => { if (live) stopLive(); markChanged('timezone'); });
     $('sky-city').addEventListener('change', event => {
       const city = cities[event.target.value];
       if (city) { $('sky-latitude').value = city[0]; $('sky-longitude').value = city[1]; markChanged('city'); render(); }
@@ -274,6 +334,8 @@ window.LIZZ_SKY = (() => {
       $(id)?.addEventListener('change', () => { markChanged(id); render(); });
     });
     $('sky-now').addEventListener('click', setNow);
+    $('sky-live')?.addEventListener('click', () => setLive(!live));
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && live) tickLive(); });
     $('sky-geolocate').addEventListener('click', () => {
       if (!navigator.geolocation) { LIZZ.toast(choose('此浏览器不支持定位，请手动输入经纬度。', 'Geolocation is unavailable; enter coordinates manually.')); return; }
       $('sky-status').textContent = choose('正在等待浏览器定位授权…', 'Waiting for browser location permission…');
@@ -319,8 +381,9 @@ window.LIZZ_SKY = (() => {
       }
     });
     addEventListener('resize', LIZZ.debounce(render, 120), { passive: true });
+    updateLiveControls();
     render();
   }
 
-  return { init: initialize, render, getInput: settings, markChanged, getRevision: () => revision };
+  return { init: initialize, render, getInput: settings, markChanged, setLive, isLive: () => live, getRevision: () => revision };
 })();
