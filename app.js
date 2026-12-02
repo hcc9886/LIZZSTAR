@@ -1701,7 +1701,7 @@ let atlasTouchGuard = null;
     $('#print-lesson').addEventListener('click', () => print());
     $('#language-toggle').addEventListener('click', () => LIZZ.setLanguage(LIZZ.language === 'en' ? 'zh' : 'en'));
     document.addEventListener('lizz:language', () => {
-      renderAll(); LIZZ_PHOTO_WORKFLOW.refresh(); LIZZ_ALMANAC.refresh(); refreshIntegratedTools(); LIZZ.applyLanguage(LIZZ.language); LIZZ_SKY.render(); LIZZ_GAMES?.render?.(); LIZZ_COSMOS?.render?.(); LIZZ_ANCIENT?.render?.();
+      renderAll(); LIZZ_PHOTO_WORKFLOW.refresh(); LIZZ_ALMANAC.refresh(); refreshIntegratedTools(); LIZZ.applyLanguage(LIZZ.language); LIZZ_SKY.render(); LIZZ_GAMES?.render?.(); LIZZ_COSMOS?.render?.(); LIZZ_ANCIENT?.render?.(); LIZZ_POSTPROCESS_DEMO?.render?.();
       if (state.selectedLesson) openLesson(state.selectedLesson);
       else if (/^#topic\//.test(location.hash)) handleRoute();
     });
@@ -1736,6 +1736,7 @@ let atlasTouchGuard = null;
     LIZZ_GAMES?.init?.(DATA);
     LIZZ_COSMOS?.init?.();
     LIZZ_ANCIENT?.init?.();
+    LIZZ_POSTPROCESS_DEMO?.init?.();
     LIZZ_OBSERVING_KIT?.init?.();
     LIZZ_FIELD_COURSES?.init?.();
     initStarCursor(); LIZZ.applyLanguage(LIZZ.language); handleRoute();

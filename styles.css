@@ -1831,3 +1831,20 @@ input[type="range"] { --range-track: #3c2d50; }
 .ancient-memorial footer strong { color: var(--teal); }
 @media (max-width: 900px) { .ancient-shell { grid-template-columns: 1fr; } .ancient-grid { grid-template-columns: 1fr; } .ancient-observatory { margin-top: 52px; } }
 @media (max-width: 620px) { .ancient-memorial { padding: 20px; } .ancient-memorial-head h4 { font-size: 24px; } .ancient-seal { display: none; } }
+
+/* Post-processing stretch/denoise demo */
+.postprocess-demo { margin-top: 42px; }
+.postprocess-demo-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 18px; margin-bottom: 14px; }
+.postprocess-demo-head h4 { margin: 6px 0 0; font: 500 26px/1.3 var(--serif); color: var(--gold-light); }
+.postprocess-demo-head p { margin: 0; max-width: 420px; color: var(--faint); font-size: 11px; line-height: 1.7; text-align: right; }
+.postprocess-demo-card { padding: 16px; border: 1px solid var(--line); border-radius: 18px; background: rgba(14, 18, 32, .62); }
+.postprocess-demo-labels { display: flex; justify-content: space-between; padding: 0 4px 8px; color: var(--gold); font-size: 10px; letter-spacing: .1em; }
+#postprocess-canvas { display: block; width: 100%; height: auto; aspect-ratio: 5 / 2; border: 1px solid var(--line); border-radius: 12px; background: #05070d; }
+.postprocess-demo-controls { display: grid; grid-template-columns: 1fr auto; gap: 10px 18px; align-items: center; margin-top: 14px; }
+.postprocess-demo-controls label { color: var(--muted); font-size: 11px; }
+.postprocess-demo-controls output { color: var(--gold-light); }
+#postprocess-stretch { width: 100%; accent-color: var(--gold); }
+.checkline { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.checkline input { accent-color: var(--gold); }
+.postprocess-demo-card .fine-print { margin: 10px 4px 0; }
+@media (max-width: 760px) { .postprocess-demo-head { align-items: flex-start; flex-direction: column; } .postprocess-demo-head p { text-align: left; } .postprocess-demo-controls { grid-template-columns: 1fr; } }

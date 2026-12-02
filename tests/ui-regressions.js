@@ -145,6 +145,14 @@ test('星座卡使用 64×64 内联缩略图', () => {
   assert.match(data, /stars:\s*\[/);
 });
 
+test('后期拉伸/降噪示意已接线并标注模拟', () => {
+  assert.match(index, /id="postprocess-canvas"/);
+  assert.match(index, /id="postprocess-stretch"/);
+  assert.match(index, /<script src="js\/postprocess-demo.js" defer><\/script>/);
+  assert.match(index, /示意模拟，不是真实照片或真实处理结果/);
+  assert.match(read('app.js'), /LIZZ_POSTPROCESS_DEMO/);
+});
+
 test('钦天监夜值已接线且明确区分历史叙事与科学解释', () => {
   assert.match(index, /id="ancient-observatory"/);
   assert.match(index, /id="ancient-memorial"/);

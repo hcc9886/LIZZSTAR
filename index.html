@@ -65,6 +65,7 @@
   <script src="js/games.js" defer></script>
   <script src="js/cosmos.js" defer></script>
   <script src="js/ancient-observatory.js" defer></script>
+  <script src="js/postprocess-demo.js" defer></script>
   <script src="js/a11y.js" defer></script>
   <script src="app.js" defer></script>
 </head>
@@ -734,6 +735,19 @@
         <section class="postprocessing-section" aria-labelledby="postprocessing-title">
           <div class="subsection-heading"><div><p class="mini-label">SIX POST-PROCESSING ROUTES</p><h3 id="postprocessing-title">六条后期路线：先决定流程，再打开软件</h3></div><p class="section-note">每条路线都给出步骤、起始参数、常见错误和可用的本地计算器；不绑定具体软件。</p></div>
           <div class="postprocessing-grid" id="postprocessing-routes"></div>
+          <div class="postprocess-demo" aria-labelledby="postprocess-demo-title">
+            <div class="postprocess-demo-head"><div><p class="mini-label">STRETCH × DENOISE</p><h4 id="postprocess-demo-title">拉伸与降噪：看到什么，失去什么</h4></div><p>程序生成的星场对比：左侧为线性原始，右侧为拉伸与可选降噪后的模拟结果。</p></div>
+            <div class="postprocess-demo-card">
+              <div class="postprocess-demo-labels" aria-hidden="true"><span>线性原始</span><span>处理后（模拟）</span></div>
+              <canvas id="postprocess-canvas" width="900" height="360" role="img" aria-label="程序生成的星空示意：左半为线性原始，右半为拉伸并可选降噪后的模拟结果">星场示意需要画布支持。</canvas>
+              <div class="postprocess-demo-controls">
+                <label for="postprocess-stretch">拉伸强度 <output id="postprocess-stretch-value" for="postprocess-stretch">45%</output></label>
+                <input id="postprocess-stretch" type="range" min="0" max="100" step="1" value="45">
+                <label class="checkline"><input id="postprocess-denoise" type="checkbox"> 降噪</label>
+              </div>
+              <p class="fine-print">示意模拟，不是真实照片或真实处理结果；拉伸会同时放大星云、噪点与光晕，降噪也会抹去暗弱细节。</p>
+            </div>
+          </div>
         </section>
         <div class="photo-tabs" id="photo-tabs" role="tablist" aria-label="选择天文摄影主题"></div>
         <div class="photography-layout">
