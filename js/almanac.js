@@ -1,6 +1,6 @@
 window.LIZZ_ALMANAC = (() => {
   'use strict';
-  const { $, escapeHTML, choose, formatNumber } = LIZZ;
+  const { $, escapeHTML, choose, formatNumber, pick } = LIZZ;
   const E = window.LIZZSTAR_EPHEMERIS;
   const DATA = window.LIZZSTAR_DATA || {};
   const CLOUD_LAYERS = new Set(['none', 'low', 'middle', 'high', 'mixed', 'unknown']);
@@ -99,7 +99,42 @@ window.LIZZ_ALMANAC = (() => {
     ])}</div></details>`;
   }
 
+  function renderSkyEvents() {
+    const container = $('#sky-event-grid');
+    if (!container) return;
+    const events = Array.isArray(DATA.skyEvents2026) ? [...DATA.skyEvents2026] : [];
+    if (!events.length) {
+      container.innerHTML = `<div class="empty-state">${choose('2026 天象日历尚未载入。', 'The 2026 sky calendar has not loaded.')}</div>`;
+      return;
+    }
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const status = event => {
+      const date = new Date(`${event.date}T00:00:00`);
+      if (Number.isNaN(date.getTime())) return { label: '', className: '' };
+      const days = Math.round((date - today) / 86400000);
+      if (days < 0) return { label: choose('已过去', 'Past'), className: 'is-past' };
+      if (days === 0) return { label: choose('今天', 'Today'), className: 'is-today' };
+      return { label: choose('即将', 'Upcoming'), className: 'is-upcoming' };
+    };
+    container.innerHTML = events.sort((a, b) => Date.parse(a.date) - Date.parse(b.date)).map(event => {
+      const state = status(event);
+      const kind = event.kind === 'eclipse' ? choose('月食', 'Lunar eclipse') : choose('流星雨', 'Meteor shower');
+      return `<article class="sky-event-card ${escapeHTML(event.kind || '')} ${state.className}">
+        <div class="sky-event-head"><time datetime="${escapeHTML(event.date)}">${escapeHTML(pick(event, 'dateLabel'))}</time><span class="sky-event-status">${escapeHTML(state.label)}</span></div>
+        <div class="sky-event-tags"><span>${escapeHTML(kind)}</span><span>${escapeHTML(pick(event, 'window'))}</span></div>
+        <h4>${escapeHTML(pick(event, 'title'))}</h4>
+        <dl class="sky-event-facts">
+          <div><dt>${choose('观测条件', 'Conditions')}</dt><dd>${escapeHTML(pick(event, 'moon'))}</dd></div>
+          <div><dt>${choose('拍摄提示', 'Photo tip')}</dt><dd>${escapeHTML(pick(event, 'tip'))}</dd></div>
+        </dl>
+        <p class="fine-print">${escapeHTML(pick(event, 'detail'))}</p>
+        <p class="fine-print">${choose('来源', 'Source')}：${escapeHTML(pick(event, 'source'))}</p>
+      </article>`;
+    }).join('');
+  }
+
   function render() {
+    renderSkyEvents();
     const container = $('#almanac-results');
     if (!current) {
       container.innerHTML = `<div class="empty-state">${choose('点击“计算本地天历”后，才会运行星历。这里不会自动定位，也不会用日期猜测天气。', 'The ephemeris runs only after you choose “Calculate local almanac”. Location is not read automatically and weather is never inferred from the date.')}</div>`;
@@ -213,6 +248,7 @@ window.LIZZ_ALMANAC = (() => {
     $('#almanac-status').textContent = choose('输入已变化，旧结果已清除；请重新生成本地天历。', 'Inputs changed and the previous result was cleared. Recalculate the local almanac.');
   }
   function init() {
+    renderSkyEvents();
     $('#almanac-form').addEventListener('submit', event => { event.preventDefault(); calculate(); });
     $('#almanac-form').addEventListener('input', markStale);
     $('#almanac-form').addEventListener('change', markStale);

@@ -71,11 +71,16 @@ window.LIZZ_ASTRO = (() => {
   const lightGrasp = apertureMm => Math.pow(apertureMm / 7, 2);
   const dawesResolution = apertureMm => 138 / apertureMm;
   const npfShutter = (focalMm, aperture, pixelPitch) => (35 * aperture + 30 * pixelPitch) / focalMm;
+  const npfShutterDeclination = (focalMm, aperture, pixelPitch, declinationDeg) => {
+    const cosine = Math.cos(declinationDeg * Math.PI / 180);
+    if (!(focalMm > 0) || !(cosine > 1e-6)) return null;
+    return (16.856 * aperture + 0.0997 * focalMm + 13.713 * pixelPitch) / (focalMm * cosine);
+  };
 
   return {
     normalize, clamp, julianDate, gmst, precessJ2000, equatorialToHorizontal,
     projectHorizontal, visibleStars, directionName, wienPeak, dopplerWavelength,
     parallaxDistance, mainSequenceLifetime, keplerPeriod, absoluteMagnitude,
-    distanceFromModulus, lightGrasp, dawesResolution, npfShutter
+    distanceFromModulus, lightGrasp, dawesResolution, npfShutter, npfShutterDeclination
   };
 })();

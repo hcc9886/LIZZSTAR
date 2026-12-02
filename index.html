@@ -196,6 +196,10 @@
           <p class="workflow-status" id="almanac-status" role="status" aria-live="polite"></p>
           <div id="almanac-results" aria-busy="false"></div>
         </section>
+        <section class="almanac-section sky-events-section" aria-labelledby="sky-events-title">
+          <div class="subsection-heading"><div><p class="mini-label">2026 SKY CALENDAR</p><h3 id="sky-events-title">2026 天象日历</h3></div><p class="section-note">日期与来源固定，不依赖网络；月相与可见条件以当地实际为准。</p></div>
+          <div class="sky-event-grid" id="sky-event-grid"></div>
+        </section>
       </div>
     </section>
 
@@ -697,7 +701,16 @@
         <div class="photography-layout">
           <div class="photo-guide" id="photo-guide"></div>
           <div class="photo-sidebar">
-            <section class="photo-calculator"><p class="mini-label">UNTRACKED EXPOSURE</p><h3>星野曝光估算</h3><p>用简化 NPF 法则估算未跟踪星野不明显拖线的起始快门。实际仍需试拍放大检查。</p><label>镜头焦距（mm）<input id="photo-focal" type="number" min="4" max="1000" value="24"></label><div class="form-row"><label>光圈 f/<input id="photo-aperture" type="number" min="1" max="22" step="0.1" value="2.8"></label><label>像元（μm）<input id="photo-pixel" type="number" min="1" max="20" step="0.1" value="4.3"></label></div><button class="button button-ghost" id="photo-calculate" type="button">计算起始快门</button><div class="photo-result" id="photo-result"></div></section>
+            <section class="photo-calculator">
+              <p class="mini-label">UNTRACKED EXPOSURE</p>
+              <h3>星野曝光估算</h3>
+              <p>同时给出 500 法则、简化 NPF 与赤纬修正 NPF。赤纬越低，星星移动越快，所需曝光越短。</p>
+              <label>镜头焦距（mm）<input id="photo-focal" type="number" min="4" max="1000" value="24"></label>
+              <div class="form-row"><label>光圈 f/<input id="photo-aperture" type="number" min="1" max="22" step="0.1" value="2.8"></label><label>像元（μm）<input id="photo-pixel" type="number" min="1" max="20" step="0.1" value="4.3"></label></div>
+              <label>赤纬（°，可选）<input id="photo-declination" type="number" min="-90" max="90" step="0.1" placeholder="例如 0（天赤道）"></label>
+              <button class="button button-ghost" id="photo-calculate" type="button">计算起始快门</button>
+              <div class="photo-result" id="photo-result"></div>
+            </section>
             <section class="shoot-checklist"><div class="personal-card-heading"><h3>出发前检查</h3><span>本机保存</span></div><div id="photo-checklist"></div><button class="text-button" id="print-photo-guide" type="button">打印当前教程与清单</button></section>
           </div>
         </div>

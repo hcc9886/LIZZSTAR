@@ -107,6 +107,24 @@ test('术语卡片标题层级由隐藏 h3 引导', () => {
   assert.match(index, /<h3 class="sr-only">术语卡片列表<\/h3>\s*<div class="glossary-grid"/);
 });
 
+test('曝光计算器提供赤纬修正输入与公式输出', () => {
+  assert.match(index, /id="photo-declination"/);
+  const app = read('app.js');
+  assert.match(app, /npfShutterDeclination/);
+  assert.match(app, /失效条件/);
+  assert.match(read('js/astro.js'), /npfShutterDeclination/);
+});
+
+test('2026 天象日历已接入并包含月全食与流星雨', () => {
+  assert.match(index, /id="sky-event-grid"/);
+  const almanac = read('js/almanac.js');
+  assert.match(almanac, /skyEvents2026/);
+  const data = read('data/astronomy-expansion.js');
+  assert.match(data, /lunar-eclipse-2026-03-03/);
+  assert.match(data, /perseids-2026/);
+  assert.match(data, /geminids-2026/);
+});
+
 test('实时星图模式具备暂停、隐藏页保护与手动编辑退出', () => {
   const button = index.match(/<button[^>]*id="sky-live"[^>]*>/);
   assert.ok(button, '缺少 #sky-live 控件');

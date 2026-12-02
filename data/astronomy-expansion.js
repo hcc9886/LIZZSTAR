@@ -392,4 +392,47 @@
       discussion: '月相取决于太阳—月球—地球几何，不是地球影子；后者是月食机制。折射与目视方向也可能让亮暗界线判断偏移。', discussionEn: 'Phase depends on Sun–Moon–Earth geometry, not Earth’s shadow, which causes eclipses; refraction and orientation can shift visual judgments.'
     }
   ];
+
+  content.skyEvents2026 = [
+    {
+      id: 'quadrantids-2026', kind: 'meteor', date: '2026-01-03',
+      dateLabel: '1 月 3–4 日夜间', dateLabelEn: 'Night of 3–4 January',
+      title: '象限仪座流星雨极大', titleEn: 'Quadrantids maximum',
+      window: '整夜可守候，辐射点在后半夜升高', windowEn: 'Watch through the night; the radiant climbs after midnight',
+      detail: 'ZHR 约 80。极大以 IMO 太阳黄经估算，不同预报可相差数小时；ZHR 是理想条件下的参考值。', detailEn: 'ZHR about 80. The maximum is estimated from the IMO solar longitude; forecasts can differ by hours, and ZHR is an ideal-condition reference.',
+      moon: '接近满月（约 99.8% 受光），月光干扰明显；优先观察亮流星并避开月光方向。', moonEn: 'Nearly full Moon (about 99.8% illuminated), with strong moonlight; favour bright meteors and look away from the Moon.',
+      tip: '广角镜头 + 高 ISO + 连续间隔拍摄；满月下先保证天空不过曝，再考虑叠加。', tipEn: 'Wide lens, high ISO and continuous interval shooting; under a full Moon protect the sky highlights before considering stacking.',
+      source: 'IMO 2026 Table 5（太阳黄经）；月相由本地 astronomy-engine 计算。', sourceEn: 'IMO 2026 Table 5 (solar longitude); Moon phase calculated locally with astronomy-engine.'
+    },
+    {
+      id: 'lunar-eclipse-2026-03-03', kind: 'eclipse', date: '2026-03-03',
+      dateLabel: '3 月 3 日 · 元宵节', dateLabelEn: '3 March · Lantern Festival',
+      title: '月全食', titleEn: 'Total lunar eclipse',
+      window: '北京时间傍晚至夜间', windowEn: 'Evening to night, China Standard Time',
+      detail: '北京时间：初亏 17:50 · 食既 19:04 · 食甚 19:33 · 生光 20:03 · 复圆 21:17。食甚与 NASA 最大食时刻 11:33 UTC 一致。', detailEn: 'China Standard Time: partial begins 17:50 · totality begins 19:04 · greatest 19:33 · totality ends 20:03 · partial ends 21:17. Greatest eclipse matches NASA’s 11:33 UTC maximum.',
+      moon: '全食阶段月亮位于东方低空。中国大部分地区月出后可见；西部部分地区可能错过初亏，以当地月出与天气为准。', moonEn: 'During totality the Moon is low in the east. Most of China can see it after moonrise; western regions may miss the start of the partial phase, depending on local moonrise and weather.',
+      tip: '长焦 + 三脚架 + 间隔拍摄记录食分变化；按月亮亮度分支试拍，全食阶段适当延长曝光。', tipEn: 'Telephoto lens, tripod and interval shooting to record the changing umbra; bracket exposures by lunar brightness and lengthen them during totality.',
+      source: 'NASA GSFC Five Millennium Catalog of Lunar Eclipses（Espenak & Meeus）；北京时间由 UTC 换算。', sourceEn: 'NASA GSFC Five Millennium Catalog of Lunar Eclipses (Espenak & Meeus); China Standard Time converted from UTC.'
+    },
+    {
+      id: 'perseids-2026', kind: 'meteor', date: '2026-08-12',
+      dateLabel: '8 月 12–13 日夜间', dateLabelEn: 'Night of 12–13 August',
+      title: '英仙座流星雨极大', titleEn: 'Perseids maximum',
+      window: '整夜，辐射点升高后更佳', windowEn: 'All night; better once the radiant climbs',
+      detail: 'ZHR 约 100。极大以 IMO 太阳黄经估算，实际峰值可年际变化。', detailEn: 'ZHR about 100. The maximum is estimated from the IMO solar longitude; the actual peak varies from year to year.',
+      moon: '新月（约 0% 受光），月光干扰很小，是近年条件很好的一次。', moonEn: 'New Moon (about 0% illuminated), so moonlight interference is minimal — an excellent year for this shower.',
+      tip: '广角 + 高 ISO + 连续间隔拍摄后叠加；整夜守候，注意辐射点高度与保暖。', tipEn: 'Wide lens, high ISO and continuous interval shooting followed by stacking; watch all night and check radiant altitude and warmth.',
+      source: 'IMO 2026 Table 5（太阳黄经）；月相由本地 astronomy-engine 计算。', sourceEn: 'IMO 2026 Table 5 (solar longitude); Moon phase calculated locally with astronomy-engine.'
+    },
+    {
+      id: 'geminids-2026', kind: 'meteor', date: '2026-12-14',
+      dateLabel: '12 月 13–14 日夜间', dateLabelEn: 'Night of 13–14 December',
+      title: '双子座流星雨极大', titleEn: 'Geminids maximum',
+      window: '前半夜至后半夜，辐射点较高', windowEn: 'From evening into the night, with a high radiant',
+      detail: 'ZHR 约 150。极大预报可差数小时；以太阳黄经与现场实际为准。', detailEn: 'ZHR about 150. The predicted maximum can differ by hours; rely on the solar longitude and actual sky.',
+      moon: '约 25% 受光，前半夜有月光，后半夜更暗；优先拍亮流星。', moonEn: 'About 25% illuminated; some moonlight in the evening and darker after midnight. Favour bright meteors.',
+      tip: '广角 + 高 ISO + 连续间隔拍摄；月光下保护天空高光，注意低温电池。', tipEn: 'Wide lens, high ISO and continuous interval shooting; protect sky highlights under moonlight and keep batteries warm.',
+      source: 'IMO 2026 Table 5（太阳黄经）；月相由本地 astronomy-engine 计算。', sourceEn: 'IMO 2026 Table 5 (solar longitude); Moon phase calculated locally with astronomy-engine.'
+    }
+  ];
 })();

@@ -1169,9 +1169,22 @@ let atlasTouchGuard = null;
   function calculatePhotoExposure() {
     const focal = Number($('#photo-focal').value); const aperture = Number($('#photo-aperture').value); const pixel = Number($('#photo-pixel').value);
     if (!(focal > 0 && aperture > 0 && pixel > 0)) { toast(choose('请输入有效的焦距、光圈和像元尺寸。', 'Enter valid focal length, aperture and pixel pitch.')); return; }
+    const declinationRaw = $('#photo-declination').value.trim();
+    const declination = declinationRaw === '' ? null : Number(declinationRaw);
+    if (declination !== null && (!Number.isFinite(declination) || declination < -90 || declination > 90)) { toast(choose('赤纬需在 −90° 到 90° 之间，或留空。', 'Declination must be between −90° and 90°, or left blank.')); return; }
     const npf = A.npfShutter(focal, aperture, pixel); const fiveHundred = 500 / focal;
-    $('#photo-result').innerHTML = `<div><span>${choose('简化 NPF 起始值', 'Simplified NPF start')}</span><strong>${npf.toFixed(1)} s</strong></div><div><span>${choose('500 法则对照', '500-rule comparison')}</span><strong>${fiveHundred.toFixed(1)} s</strong></div><p>${choose('NPF 使用焦距、光圈和像元估算，比 500 法则更考虑高像素传感器，但仍非精密拖线模型。APS-C 等效焦距不能简单替代所有参数；请按相机实际像元与镜头焦距计算，并试拍放大检查。', 'NPF accounts for focal length, aperture and pixel pitch, but is not a precision trailing model. Do not treat crop-factor equivalence as a universal substitute; use the actual lens and pixel pitch, then inspect test frames.')}</p>`;
+    const corrected = declination === null ? null : A.npfShutterDeclination(focal, aperture, pixel, declination);
+    const correctionRow = declination === null
+      ? `<p>${choose('未填赤纬：只比较 500 法则与简化 NPF。填入目标赤纬可获得更严格的修正值。', 'No declination: only the 500 rule and simplified NPF are compared. Enter the target declination for a stricter correction.')}</p>`
+      : corrected === null
+        ? `<div><span>${choose(`赤纬修正 NPF（δ=${declination}°）`, `Declination-corrected NPF (δ=${declination}°)`)}</span><strong>${choose('不适用', 'Not applicable')}</strong></div><p>${choose('赤纬接近 ±90° 时 cos δ 趋近 0，该经验式不适用；请以试拍放大检查为准。', 'Near ±90° declination cos δ approaches zero and this empirical form is unsuitable; rely on magnified test frames.')}</p>`
+        : `<div><span>${choose(`赤纬修正 NPF（δ=${declination}°）`, `Declination-corrected NPF (δ=${declination}°)`)}</span><strong>${corrected.toFixed(1)} s</strong></div>`;
+    const formula = declination !== null && corrected !== null
+      ? `<p class="formula-line">500 ÷ ${focal} = ${fiveHundred.toFixed(1)} s · (35×${aperture} + 30×${pixel}) ÷ ${focal} = ${npf.toFixed(1)} s · (16.856×${aperture} + 0.0997×${focal} + 13.713×${pixel}) ÷ (${focal}×cos ${declination}°) = ${corrected.toFixed(1)} s</p>`
+      : `<p class="formula-line">500 ÷ ${focal} = ${fiveHundred.toFixed(1)} s · (35×${aperture} + 30×${pixel}) ÷ ${focal} = ${npf.toFixed(1)} s</p>`;
+    $('#photo-result').innerHTML = `<div><span>${choose('500 法则 · 快速粗估', '500 rule · quick estimate')}</span><strong>${fiveHundred.toFixed(1)} s</strong></div><div><span>${choose('简化 NPF · 推荐起点', 'Simplified NPF · recommended start')}</span><strong>${npf.toFixed(1)} s</strong></div>${correctionRow}${formula}<p>${choose('失效条件：无跟踪时超过推荐值即可能出现可见拖尾；高像素、风、脚架稳定性、镜头畸变与大气折射都会让可用时间更短。APS-C 等效焦距不能简单替代实际焦距与像元。', 'Failure conditions: without tracking, exposures beyond the recommendation can show visible trailing; pixel density, wind, tripod stability, lens distortion and refraction can shorten the usable time. Crop-factor equivalence cannot replace actual focal length and pixel pitch.')}</p>`;
   }
+
 
   /* 个人数据、观测与故事 */
   function toggleFavorite(id) {
@@ -1612,6 +1625,7 @@ let atlasTouchGuard = null;
     $('#glossary-more').addEventListener('click', () => { state.glossaryLimit += 24; renderGlossary(); });
     $('#topic-filter').addEventListener('input', LIZZ.debounce(event => { state.topicQuery = event.target.value.trim(); renderInterdisciplinaryTopics(); }));
     $('#photo-calculate').addEventListener('click', calculatePhotoExposure);
+    document.addEventListener('lizz:language', () => { if ($('#photo-result')?.textContent.trim()) calculatePhotoExposure(); });
     $('#photo-checklist').addEventListener('change', event => { if (!event.target.dataset.photoCheck) return; const checked = new Set(readStore('lizzstar-photo-checklist', [])); if (event.target.checked) checked.add(event.target.dataset.photoCheck); else checked.delete(event.target.dataset.photoCheck); writeStore('lizzstar-photo-checklist', [...checked]); });
     $('#print-photo-guide').addEventListener('click', () => { document.body.classList.add('print-photo'); print(); });
     addEventListener('afterprint', () => document.body.classList.remove('print-photo', 'print-progress'));
