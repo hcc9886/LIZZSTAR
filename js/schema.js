@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const VERSION = 4;
-  const LIMITS = { favorites: 500, progress: 500, quizHistory: 100, observations: 500, stories: 100, photoChecklist: 500, abilities: 200, reviews: 500, targets: 200, photoPlans: 200, darkSites: 200 };
+  const LIMITS = { favorites: 500, progress: 500, quizHistory: 100, observations: 500, stories: 100, photoChecklist: 500, abilities: 200, reviews: 500, targets: 200, photoPlans: 200, darkSites: 200, games: 200 };
   const FIELDS = Object.keys(LIMITS).concat(['familyMode', 'language', 'skySettings', 'preferences', 'createdAt', 'updatedAt']);
   const isObject = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
   const now = () => new Date().toISOString();
@@ -86,7 +86,7 @@
       favorites: [], progress: [], quizHistory: [], observations: [], stories: [], photoChecklist: [],
       familyMode: false, language: 'zh', skySettings: null,
       preferences: { lessonDepth: 'intuitive', selectedPath: 'beginner' },
-      abilities: [], reviews: [], targets: [], photoPlans: [], darkSites: [],
+      abilities: [], reviews: [], targets: [], photoPlans: [], darkSites: [], games: [],
       createdAt: timestamp, updatedAt: timestamp
     };
   }
@@ -156,6 +156,14 @@
     if (type === 'photoPlans') {
       if (!identifier(value.id) || !identifier(value.guideId)) return null;
       return { id: identifier(value.id), guideId: identifier(value.guideId), conditions: payloadObject(value.conditions), decision: text(value.decision, 3000), calculations: payloadObject(value.calculations), createdAt: isoDate(value.createdAt) || now() };
+    }
+    if (type === 'games') {
+      const game = identifier(value.game, 40);
+      const total = integer(value.total, 1, 1000, 0);
+      const score = integer(value.score, 0, total, -1);
+      const date = isoDate(value.date);
+      if (!identifier(value.id) || !game || !total || score < 0 || !date) return null;
+      return { id: identifier(value.id), game, score, total, date, detail: text(value.detail, 160) };
     }
     if (type === 'darkSites') {
       const latitude = number(value.latitude, -90, 90);

@@ -135,6 +135,16 @@ test('后期流程清单可勾选且移动端参数表使用容器查询', () =>
   assert.match(styles, /content: attr\(data-label\)/);
 });
 
+test('星空游戏专区包含四款可玩且有本机记录', () => {
+  assert.match(index, /id="games-grid"/);
+  assert.match(index, /<script src="js\/games.js" defer><\/script>/);
+  const games = read('js/games.js');
+  ['const-option', 'bridge-step', 'evo-step', 'culture-option'].forEach(action => assert.match(games, new RegExp(action)));
+  assert.match(games, /lizzstar-games/);
+  assert.match(games, /不是能力认证/);
+  assert.match(read('js/schema.js'), /games: 200/);
+});
+
 test('实时星图模式具备暂停、隐藏页保护与手动编辑退出', () => {
   const button = index.match(/<button[^>]*id="sky-live"[^>]*>/);
   assert.ok(button, '缺少 #sky-live 控件');

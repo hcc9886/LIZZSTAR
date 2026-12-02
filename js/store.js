@@ -6,7 +6,7 @@
   const LEGACY_KEYS = {
     'lizzstar-favorites': 'favorites', 'lizzstar-progress': 'progress', 'lizzstar-quiz-history': 'quizHistory',
     'lizzstar-observations': 'observations', 'lizzstar-stories': 'stories', 'lizzstar-photo-checklist': 'photoChecklist',
-    'lizzstar-family-mode': 'familyMode', 'lizzstar-language': 'language', 'lizzstar-sky-settings': 'skySettings',
+    'lizzstar-family-mode': 'familyMode', 'lizzstar-language': 'language', 'lizzstar-sky-settings': 'skySettings', 'lizzstar-games': 'games',
     'alioth-favorites': 'favorites', 'alioth-observations': 'observations', 'alioth-stories': 'stories', 'alioth-family-mode': 'familyMode'
   };
   let storage = null;

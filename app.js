@@ -1696,7 +1696,7 @@ let atlasTouchGuard = null;
     $('#print-lesson').addEventListener('click', () => print());
     $('#language-toggle').addEventListener('click', () => LIZZ.setLanguage(LIZZ.language === 'en' ? 'zh' : 'en'));
     document.addEventListener('lizz:language', () => {
-      renderAll(); LIZZ_PHOTO_WORKFLOW.refresh(); LIZZ_ALMANAC.refresh(); refreshIntegratedTools(); LIZZ.applyLanguage(LIZZ.language); LIZZ_SKY.render();
+      renderAll(); LIZZ_PHOTO_WORKFLOW.refresh(); LIZZ_ALMANAC.refresh(); refreshIntegratedTools(); LIZZ.applyLanguage(LIZZ.language); LIZZ_SKY.render(); LIZZ_GAMES?.render?.();
       if (state.selectedLesson) openLesson(state.selectedLesson);
       else if (/^#topic\//.test(location.hash)) handleRoute();
     });
@@ -1718,7 +1718,7 @@ let atlasTouchGuard = null;
     addEventListener('scroll', () => $('#site-header').classList.toggle('scrolled', scrollY > 30), { passive: true });
     addEventListener('hashchange', handleRoute);
     const observer = new IntersectionObserver(entries => entries.forEach(entry => { if (entry.isIntersecting) { state.currentSection = entry.target.id; $$('.nav-link').forEach(link => link.classList.toggle('active', link.getAttribute('href') === `#${entry.target.id}`)); } }), { rootMargin: '-25% 0px -65% 0px' });
-    ['tonight', 'atlas', 'celestial', 'seasons', 'cultures', 'physics', 'learning', 'glossary', 'library', 'photography', 'observatory'].forEach(id => { const node = document.getElementById(id); if (node) observer.observe(node); });
+    ['tonight', 'atlas', 'celestial', 'seasons', 'cultures', 'physics', 'learning', 'glossary', 'library', 'games', 'photography', 'observatory'].forEach(id => { const node = document.getElementById(id); if (node) observer.observe(node); });
   }
 
   function initialize() {
@@ -1728,6 +1728,7 @@ let atlasTouchGuard = null;
     renderDeepSky(); renderStarRelative(); LIZZ_CELESTIAL_GUIDE?.refresh?.();
     LIZZ_FIELD_TOOLS?.init?.();
     LIZZ_RECOGNITION?.init?.();
+    LIZZ_GAMES?.init?.(DATA);
     LIZZ_OBSERVING_KIT?.init?.();
     LIZZ_FIELD_COURSES?.init?.();
     initStarCursor(); LIZZ.applyLanguage(LIZZ.language); handleRoute();

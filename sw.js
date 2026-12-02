@@ -44,6 +44,7 @@ const PRECACHE = [
   './js/observing-kit.js',
   './js/field-courses.js',
   './js/labs.js',
+  './js/games.js',
   './js/sky-tools.js',
   './js/canvas-utils.js',
   './js/celestial-guide.js',
