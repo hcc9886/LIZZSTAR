@@ -63,6 +63,7 @@
   <script src="js/field-courses.js" defer></script>
   <script src="js/labs.js" defer></script>
   <script src="js/games.js" defer></script>
+  <script src="js/cosmos.js" defer></script>
   <script src="js/a11y.js" defer></script>
   <script src="app.js" defer></script>
 </head>
@@ -625,6 +626,20 @@
           <div id="passport-suggestion" aria-live="polite"></div>
           <datalist id="passport-evidence-options"></datalist>
           <div class="passport-grid" id="passport-grid"></div>
+        </section>
+
+        <section class="cosmos-block" aria-labelledby="cosmos-title">
+          <div class="subsection-heading"><div><p class="mini-label">SCALE &amp; TIME</p><h3 id="cosmos-title">从地球到可观测宇宙</h3></div><p class="section-note">对数尺度滑动条：每一格约代表 10 倍尺度。视觉与距离均为教学近似，不是按比例的真实模型。</p></div>
+          <div class="cosmos-scale-card">
+            <label for="cosmos-slider">尺度（对数，米）</label>
+            <input id="cosmos-slider" type="range" min="7" max="26.94" step="0.01" value="7.1">
+            <div class="cosmos-ruler" aria-hidden="true"><span>10⁷ m</span><span>10¹¹</span><span>10¹⁵</span><span>10¹⁹</span><span>10²³</span><span>10²⁶·⁹ m</span></div>
+            <output id="cosmos-output" for="cosmos-slider"></output>
+          </div>
+          <div class="misconception-block">
+            <div class="personal-card-heading"><h4>常见误解卡</h4><span>错在哪 + 正确说法</span></div>
+            <div class="misconception-grid" id="misconception-grid"></div>
+          </div>
         </section>
 
         <div class="topic-index-block">

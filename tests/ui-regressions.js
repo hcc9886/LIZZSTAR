@@ -145,6 +145,14 @@ test('星座卡使用 64×64 内联缩略图', () => {
   assert.match(data, /stars:\s*\[/);
 });
 
+test('尺度可视化与常见误解卡已接线', () => {
+  assert.match(index, /id="cosmos-slider"/);
+  assert.match(index, /id="misconception-grid"/);
+  assert.match(index, /<script src="js\/cosmos.js" defer><\/script>/);
+  assert.match(read('js/cosmos.js'), /MISCONCEPTIONS/);
+  assert.match(read('app.js'), /LIZZ_COSMOS/);
+});
+
 test('星空游戏专区包含五款可玩且有本机记录', () => {
   assert.match(index, /id="games-grid"/);
   assert.match(index, /<script src="js\/games.js" defer><\/script>/);

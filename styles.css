@@ -1788,3 +1788,22 @@ input[type="range"] { --range-track: #3c2d50; }
 .constellation-thumb { display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 12px; background: rgba(10, 14, 28, .55); overflow: hidden; }
 .constellation-thumb svg { width: 100%; height: 100%; }
 .constellation-thumb.is-monogram { border-radius: 50%; color: var(--gold); font: 15px Georgia, serif; letter-spacing: .08em; }
+
+/* Scale & misconceptions */
+.cosmos-block { margin-top: 72px; }
+.cosmos-scale-card { padding: 22px; border: 1px solid var(--line); border-radius: 18px; background: linear-gradient(160deg, rgba(28,22,48,.9), rgba(14,12,30,.92)); }
+.cosmos-scale-card label { color: var(--muted); font-size: 11px; }
+#cosmos-slider { width: 100%; margin: 12px 0 4px; accent-color: var(--gold); }
+.cosmos-ruler { display: flex; justify-content: space-between; gap: 6px; color: var(--faint); font-size: 9px; }
+#cosmos-output { display: grid; gap: 4px; margin-top: 16px; }
+#cosmos-output strong { color: var(--gold-light); font: 26px/1.2 Georgia, serif; }
+#cosmos-output span { color: var(--text); font-size: 13px; }
+#cosmos-output small { color: var(--faint); font-size: 11px; }
+.misconception-block { margin-top: 22px; }
+.misconception-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 12px; }
+.misconception-card { padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: rgba(14, 18, 32, .6); }
+.misconception-card .mini-label { margin: 0 0 6px; }
+.misconception-wrong { margin: 0 0 8px; color: #d8a99b; font-size: 13px; line-height: 1.7; }
+.misconception-right { margin: 0 0 8px; color: var(--muted); font-size: 12px; line-height: 1.7; }
+.misconception-right strong { color: #a8d3b4; }
+@media (max-width: 760px) { .cosmos-block { margin-top: 52px; } .misconception-grid { grid-template-columns: 1fr; } }
