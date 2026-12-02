@@ -64,6 +64,7 @@
   <script src="js/labs.js" defer></script>
   <script src="js/games.js" defer></script>
   <script src="js/cosmos.js" defer></script>
+  <script src="js/ancient-observatory.js" defer></script>
   <script src="js/a11y.js" defer></script>
   <script src="app.js" defer></script>
 </head>
@@ -510,6 +511,19 @@
           <details class="knowledge-card" open><summary><span>黄道、节气与历法</span><i></i></summary><div><p>黄道是太阳在天球上的周年视运动轨迹。二十四节气依据太阳周年视位置划分，与季节和农业关系密切；月相则用于阴历月份。现代历法还综合了天文测量与民用规则。</p><p class="fine-print">天文学星座有明确边界，占星学的“星座日期”不是本网站的科学分类依据。</p></div></details>
           <details class="knowledge-card"><summary><span>星盘、浑仪与日晷</span><i></i></summary><div><p>星盘把天球投影到平面，可用于求天体高度和时间；浑仪以环圈模拟天球坐标；日晷利用日影方向变化计时。它们是古代天文学测量与数学模型的实物体现。</p></div></details>
           <details class="knowledge-card"><summary><span>星空中的文学与艺术</span><i></i></summary><div><blockquote>迢迢牵牛星，皎皎河汉女。纤纤擢素手，札札弄机杼。</blockquote><p>《古诗十九首》中的牵牛与织女，把恒星、银河与人间情感连接起来。阅读这类文本时，应同时区分文学想象和天体物理事实。</p></div></details>
+        </div>
+
+        <div class="ancient-observatory" id="ancient-observatory">
+          <div class="subsection-heading"><div><p class="mini-label">IMPERIAL OBSERVATORY · HISTORICAL PLAY</p><h3 id="ancient-title">钦天监夜值</h3></div><p class="section-note">以历史星占文献为灵感的互动小剧场。它是文化叙事模拟，不是占卜、预测或科学结论。</p></div>
+          <div class="ancient-shell">
+            <div class="ancient-side">
+              <p>选择今夜要奏报的天象；也可以让钦天监按当日轮值自动拟一折。</p>
+              <div class="ancient-controls" id="ancient-omens" role="group" aria-label="选择天象"></div>
+              <button class="button button-ghost" id="ancient-random" type="button">换一种天象</button>
+            </div>
+            <div class="ancient-memorial" id="ancient-memorial" aria-live="polite"></div>
+          </div>
+          <p class="fine-print">传统星占把天象与人事相连，是历史政治与礼制的一部分；现代天文学不认为恒星、行星或彗星会预示个人命运。请把这里当作历史想象与科学对照，而不是现实决策依据。</p>
         </div>
       </div>
     </section>

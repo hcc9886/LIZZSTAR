@@ -145,6 +145,15 @@ test('星座卡使用 64×64 内联缩略图', () => {
   assert.match(data, /stars:\s*\[/);
 });
 
+test('钦天监夜值已接线且明确区分历史叙事与科学解释', () => {
+  assert.match(index, /id="ancient-observatory"/);
+  assert.match(index, /id="ancient-memorial"/);
+  assert.match(index, /<script src="js\/ancient-observatory.js" defer><\/script>/);
+  assert.match(index, /不是占卜、预测或科学结论/);
+  assert.match(read('js/ancient-observatory.js'), /modern:/);
+  assert.match(read('app.js'), /LIZZ_ANCIENT/);
+});
+
 test('尺度可视化与常见误解卡已接线', () => {
   assert.match(index, /id="cosmos-slider"/);
   assert.match(index, /id="misconception-grid"/);
