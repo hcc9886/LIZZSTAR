@@ -1912,3 +1912,13 @@ input[type="range"] { --range-track: #3c2d50; }
   .lab-metrics strong.pulse { animation: none; }
   .constellation-thumb svg line { stroke-dasharray: none; }
 }
+
+/* Ancient observatory entry teaser */
+.ancient-observatory { scroll-margin-top: 104px; }
+.ancient-teaser { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 18px; margin: 0 0 24px; padding: 18px 22px; border: 1px solid rgba(237,197,156,.32); border-radius: 16px; background: linear-gradient(120deg, rgba(60,36,50,.72), rgba(22,16,32,.86)); transition: border-color .2s, transform .2s; }
+.ancient-teaser:hover, .ancient-teaser:focus-visible { border-color: var(--gold); transform: translateY(-2px); }
+.ancient-teaser .mini-label { grid-column: 1; margin: 0; }
+.ancient-teaser strong { grid-column: 1; color: var(--gold-light); font: 500 23px/1.3 var(--serif); }
+.ancient-teaser p { grid-column: 1; margin: 2px 0 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+.ancient-teaser-cta { grid-column: 2; grid-row: 1 / 4; align-self: center; color: var(--gold); font-size: 12px; white-space: nowrap; }
+@media (max-width: 620px) { .ancient-teaser { grid-template-columns: 1fr; } .ancient-teaser-cta { grid-column: 1; grid-row: auto; } }

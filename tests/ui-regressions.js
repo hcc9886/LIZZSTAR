@@ -178,6 +178,7 @@ test('后期拉伸/降噪示意已接线并标注模拟', () => {
 
 test('钦天监夜值已接线且明确区分历史叙事与科学解释', () => {
   assert.match(index, /id="ancient-observatory"/);
+  assert.match(index, /class="ancient-teaser" href="#ancient-observatory"/);
   assert.match(index, /id="ancient-memorial"/);
   assert.match(index, /<script src="js\/ancient-observatory.js" defer><\/script>/);
   assert.match(index, /不是占卜、预测或科学结论/);
