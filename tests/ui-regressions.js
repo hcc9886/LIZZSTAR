@@ -1,0 +1,110 @@
+/* UI/双语/无障碍静态回归： node tests/ui-regressions.js */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const root = path.resolve(__dirname, '..');
+const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+const index = read('index.html');
+const styles = read('styles.css');
+const app = read('app.js');
+const core = read('js/core.js');
+
+let passed = 0;
+const test = (name, fn) => {
+  fn();
+  passed += 1;
+  console.log(`ok ${passed} - ${name}`);
+};
+
+const dictionary = (() => {
+  const start = core.indexOf('const staticText = {');
+  const end = core.indexOf('\n  };', start);
+  assert.ok(start > -1 && end > start, 'core.js 中的 staticText 词典应可被定位');
+  const literal = core.slice(start + 'const staticText = '.length, end + 4);
+  return vm.runInNewContext(`(${literal})`);
+})();
+
+const contrast = (hexA, hexB) => {
+  const channel = (hex, offset) => parseInt(hex.slice(offset, offset + 2), 16) / 255;
+  const linear = (value) => value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  const luminance = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((offset) => linear(channel(hex, offset)));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [lighter, darker] = [luminance(hexA), luminance(hexB)].sort((a, b) => b - a);
+  return (lighter + 0.05) / (darker + 0.05);
+};
+
+test('Hero 允许内容撑高，避免英文模式被固定页头遮挡', () => {
+  const base = styles.match(/(?:^|\n)\.hero \{([^}]*)\}/);
+  assert.ok(base, '缺少基础 .hero 规则');
+  assert.match(base[1], /height:\s*auto/);
+  assert.match(base[1], /padding:\s*120px 0 80px/);
+  assert.match(base[1], /min-height:\s*max\(840px, 100svh\)/);
+  assert.doesNotMatch(styles, /\n\.hero \{ min-height: 840px; \}/, '旧的固定高度覆盖仍存在');
+});
+
+test('示例断点下英文 Hero 不越过页头（几何由浏览器复验，这里锁定规则）', () => {
+  assert.match(styles, /@media \(max-width: 900px\)[\s\S]*?\.hero \{ min-height: 880px; height: auto; padding: 125px 0 80px; \}/);
+});
+
+test('次要文字 --faint 在默认深色底上达到 4.5:1', () => {
+  const matches = [...styles.matchAll(/--faint:\s*(#[0-9a-f]{6})/gi)];
+  assert.ok(matches.length, '缺少 --faint 变量');
+  const active = matches[matches.length - 1][1];
+  for (const background of ['#141a27', '#151a25', '#191329']) {
+    assert.ok(contrast(active, background) >= 4.5, `${active} 在 ${background} 上未达 4.5:1`);
+  }
+});
+
+test('索引内所有横向滚动表格可用键盘聚焦并有名称', () => {
+  const blocks = [...index.matchAll(/<div class="table-scroll"([^>]*)>/g)];
+  assert.ok(blocks.length > 0);
+  blocks.forEach(([, attributes]) => {
+    assert.match(attributes, /tabindex="0"/);
+    assert.match(attributes, /role="region"/);
+    assert.match(attributes, /aria-label="[^"]+"/);
+  });
+});
+
+test('动态生成的横向滚动表格同样可聚焦', () => {
+  const sources = [app, read('js/almanac.js'), read('js/sky-map.js')].join('\n');
+  const total = (sources.match(/<div class="table-scroll"/g) || []).length;
+  const focusable = (sources.match(/<div class="table-scroll" tabindex="0"/g) || []).length;
+  assert.equal(total, focusable);
+});
+
+test('不再用 aside 在 main 内制造嵌套 complementary 地标', () => {
+  for (const file of ['index.html', 'app.js', 'js/labs.js', 'js/observing-kit.js']) {
+    assert.doesNotMatch(read(file), /<aside|createElement\('aside'\)/, `${file} 仍含 aside`);
+  }
+});
+
+test('tabpanel 不挂在 article 上', () => {
+  for (const file of ['index.html', 'app.js', 'js/field-courses.js']) {
+    assert.doesNotMatch(read(file), /<article[^>]*role="tabpanel"/, `${file} 仍含 article[role=tabpanel]`);
+  }
+});
+
+test('英文导航与关键筛选控件均有静态翻译', () => {
+  const nav = index.match(/<nav class="main-nav"[\s\S]*?<\/nav>/);
+  assert.ok(nav, '缺少主导航');
+  const labels = [...nav[0].matchAll(/<a [^>]*>([^<]+)<\/a>/g)].map((match) => match[1].trim());
+  assert.ok(labels.length >= 9);
+  labels.forEach((label) => assert.ok(dictionary[label], `导航缺少翻译：${label}`));
+  for (const id of ['sky-target-types', 'photo-target']) {
+    const select = index.match(new RegExp(`<select id="${id}"[\\s\\S]*?</select>`));
+    assert.ok(select, `缺少 #${id}`);
+    const options = [...select[0].matchAll(/<option[^>]*>([^<]+)<\/option>/g)].map((match) => match[1].trim());
+    assert.ok(options.length > 0);
+    options.forEach((text) => assert.ok(dictionary[text], `#${id} 缺少翻译：${text}`));
+  }
+});
+
+test('术语卡片标题层级由隐藏 h3 引导', () => {
+  assert.match(index, /<h3 class="sr-only">术语卡片列表<\/h3>\s*<div class="glossary-grid"/);
+});
+
+console.log(`UI 回归验收通过：${passed} 项。`);

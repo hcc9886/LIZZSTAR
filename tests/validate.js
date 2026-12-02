@@ -210,7 +210,7 @@ for (const match of celestialSource.matchAll(/getElementById\('([^']+)'\)/g)) {
 }
 const swSource = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 if (!swSource.includes("'./js/celestial-guide.js'")) errors.push('Service Worker 未预缓存天体导览模块');
-if (!swSource.includes('lizzstar-v1.8.0') || /lizzstar-v1\.[0-7]\./.test(swSource)) errors.push('Service Worker 缓存版本未提升至 1.8.0');
+if (!swSource.includes('lizzstar-v1.9.0') || /lizzstar-v1\.[0-8]\./.test(swSource)) errors.push('Service Worker 缓存版本未提升至 1.9.0');
 const motionIds = ['meteor-layer', 'wish-meteor', 'wish-motion-note', 'binary-motion-toggle', 'binary-motion-note', 'kepler-motion-toggle', 'kepler-motion-note'];
 motionIds.forEach(id => { if (!htmlIds.includes(id)) errors.push(`动效控制缺少元素 #${id}`); });
 const coreSource = fs.readFileSync(path.join(root, 'js/core.js'), 'utf8');

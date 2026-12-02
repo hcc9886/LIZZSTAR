@@ -149,7 +149,7 @@
             <li><strong id="fact-guides">9</strong><span>详细摄影教程</span></li>
           </ul>
         </div>
-        <aside class="tonight-card" id="daily-card" aria-label="每日一星座"></aside>
+        <div class="tonight-card" id="daily-card" role="region" aria-label="每日一星座"></div>
       </div>
       <a class="scroll-cue" href="#atlas"><span>向下探索</span><i></i></a>
     </section>
@@ -175,10 +175,10 @@
         <p class="sky-status" id="sky-status" role="status"></p>
         <div class="tonight-layout">
           <div class="tonight-map-card"><div class="card-topline"><span id="sky-map-caption">精选亮星近似星图</span><span class="live-indicator">本地计算</span></div><canvas id="tonight-map" width="900" height="900" tabindex="0" role="group" aria-describedby="tonight-map-help" aria-label="根据时间地点计算的可见亮星星图">浏览器不支持画布，请使用右侧可见目标列表。</canvas><p class="map-keyboard-help" id="tonight-map-help">键盘：聚焦星图后用方向键选择亮星，按回车打开档案；右侧列表提供等价入口。</p><p class="sr-only" id="tonight-keyboard-status" role="status" aria-live="polite"></p><div class="map-legend"><span>外圈：地平线</span><span>中心：天顶</span><span>北在上、东在左，符合仰视天空方向</span></div></div>
-          <aside class="visible-targets"><div class="personal-card-heading"><h3>当前可见目标</h3><span id="sky-visible-count">0 个</span></div><p>按高度排序，并应用类型、最低高度与视星等筛选。点击恒星、深空或行星读取对应档案。</p><div id="visible-star-list"></div></aside>
+          <div class="visible-targets"><div class="personal-card-heading"><h3>当前可见目标</h3><span id="sky-visible-count">0 个</span></div><p>按高度排序，并应用类型、最低高度与视星等筛选。点击恒星、深空或行星读取对应档案。</p><div id="visible-star-list"></div></div>
         </div>
         <section id="sky-comparison" class="sky-comparison" aria-labelledby="sky-comparison-title" hidden></section>
-        <aside class="scope-note"><strong>计算边界</strong> 本地近似计算，非精密星历/导航用途。目录 J2000 坐标经本地 astronomy-engine 岁差与章动转换；不是完整天球星表。未建模地形、建筑、天气、云量、光害、个人视力与大气消光，不可用于望远镜自动指向或导航。</aside>
+        <div class="scope-note" role="note"><strong>计算边界</strong> 本地近似计算，非精密星历/导航用途。目录 J2000 坐标经本地 astronomy-engine 岁差与章动转换；不是完整天球星表。未建模地形、建筑、天气、云量、光害、个人视力与大气消光，不可用于望远镜自动指向或导航。</div>
         <section class="almanac-section" aria-labelledby="almanac-title">
           <div class="subsection-heading">
             <div><p class="mini-label">LOCAL ALMANAC · NO NETWORK</p><h3 id="almanac-title">从日落到黎明，把条件算清楚</h3></div>
@@ -217,7 +217,7 @@
             </div>
             <div class="map-legend"><span><i class="legend-star bright"></i> 亮星</span><span><i class="legend-star"></i> 其他组成星</span><span><i class="legend-line"></i> 认星辅助线</span><span class="map-hint">点击星点或名称查看档案</span></div>
           </div>
-          <aside class="map-detail" id="map-detail"></aside>
+          <div class="map-detail" id="map-detail"></div>
         </div>
 
         <div class="subsection-heading">
@@ -246,7 +246,7 @@
 
         <div class="dictionary-block">
           <div class="subsection-heading"><div><p class="mini-label">STAR NAME LEXICON</p><h3>星名辞典</h3></div><p class="section-note">传统星名、现代专名与星表编号回答的是不同问题。</p></div>
-          <div class="table-scroll"><table><thead><tr><th>中文名</th><th>国际常用名</th><th>名称来源</th><th>含义与背景</th></tr></thead><tbody id="star-names-body"></tbody></table></div>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="星名辞典"><table><thead><tr><th>中文名</th><th>国际常用名</th><th>名称来源</th><th>含义与背景</th></tr></thead><tbody id="star-names-body"></tbody></table></div>
         </div>
       </div>
     </section>
@@ -368,7 +368,7 @@
         </div>
         <div class="season-table-block">
           <div class="subsection-heading"><div><p class="mini-label">QUICK FIELD GUIDE</p><h3>四季方位速查</h3></div></div>
-          <div class="table-scroll"><table><thead><tr><th>季节</th><th>优先观察方向</th><th>核心路标</th><th>辨认特征</th></tr></thead><tbody id="season-table"></tbody></table></div>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="四季方位速查"><table><thead><tr><th>季节</th><th>优先观察方向</th><th>核心路标</th><th>辨认特征</th></tr></thead><tbody id="season-table"></tbody></table></div>
         </div>
         <section class="recognition-lab" aria-labelledby="recognition-lab-title">
           <div class="subsection-heading">
@@ -425,7 +425,7 @@
             <div id="recognition-review-result" class="recognition-review-result" aria-live="polite"></div>
           </section>
         </section>
-        <aside class="scope-note"><strong>适用范围</strong> 本板块适用于北半球中纬度约 25°–45°N 的一般认星，时间按当地标准时理解。实际位置会随日期、纬度、经度和夏令时变化；山地与建筑也会遮住低空目标。</aside>
+        <div class="scope-note" role="note"><strong>适用范围</strong> 本板块适用于北半球中纬度约 25°–45°N 的一般认星，时间按当地标准时理解。实际位置会随日期、纬度、经度和夏令时变化；山地与建筑也会遮住低空目标。</div>
       </div>
     </section>
 
@@ -459,7 +459,7 @@
               <button class="text-button" id="mnemonic-open" type="button">打开对应档案 ↗</button>
             </div>
           </section>
-          <aside class="daily-wish-card" aria-labelledby="wish-title">
+          <div class="daily-wish-card" role="region" aria-labelledby="wish-title">
             <p class="mini-label">TODAY'S STAR WISH</p>
             <h3 id="wish-title">今日星愿</h3>
             <blockquote id="wish-text">正在载入…</blockquote>
@@ -471,7 +471,7 @@
             </div>
             <p class="fine-print">星愿在本机按日期自动轮换，不采集任何个人信息。</p>
             <p class="fine-print" id="wish-motion-note">流星为装饰动画，不代表真实天象；系统开启“减少动态效果”时不会播放。</p>
-          </aside>
+          </div>
         </div>
         <div class="subsection-heading"><div><p class="mini-label">ALL MEMORY CARDS</p><h3>全部助记卡</h3></div><p class="section-note">覆盖认星、季节、物理概念与摄影安全；点击任意卡片进入翻卡。</p></div>
         <div class="mnemonic-grid" id="mnemonic-grid"></div>
@@ -596,14 +596,14 @@
             <div class="level-intro" id="level-intro"></div>
             <div class="lesson-list" id="lesson-list"></div>
           </div>
-          <aside class="quiz-card academy-guide" id="academy-guide">
+          <div class="quiz-card academy-guide" id="academy-guide">
             <p class="mini-label">YOUR LEARNING COMPASS</p><h3>不是收藏课程，而是真正读懂一课</h3>
             <ol><li>先看学习目标与先修关系</li><li>从直觉层进入，再读标准与大学拓展</li><li>完成例题、观测任务与课程测验</li><li>把不懂的术语打开，最后再标记完成</li></ol>
             <div class="learning-metrics" id="learning-metrics" aria-label="当前路线学习指标"></div>
             <section class="learning-recommendation" id="learning-recommendation" aria-live="polite"></section>
             <p>所有进度和成绩只保存在本机，可随时在“我的星空”导出备份。</p>
             <button class="button button-primary" id="continue-lesson" type="button">继续下一课</button>
-          </aside>
+          </div>
         </div>
         <article class="lesson-detail" id="lesson-detail" hidden></article>
         <div class="classroom-card">
@@ -631,6 +631,7 @@
       <div class="page-shell">
         <header class="section-heading split-heading"><div><p class="eyebrow"><span></span> 06 · EVERY TERM, EXPLAINED</p><h2 id="glossary-title">不让任何一个术语，挡住你的星光</h2></div><p>先读一句话，再看直观类比与严格定义。每个术语都包含英文、单位、常见误区和相关知识，并可从课程与档案直接抵达。</p></header>
         <div class="library-toolbar"><label class="inline-search"><span class="sr-only">搜索术语</span><input id="glossary-search" type="search" placeholder="搜索：赤经、光度、多普勒、视宁度…"></label><label class="select-label">知识分类<select id="glossary-category"><option value="all">全部术语</option></select></label><span id="glossary-count" class="result-count"></span></div>
+        <h3 class="sr-only">术语卡片列表</h3>
         <div class="glossary-grid" id="glossary-grid"></div>
         <button class="button button-ghost load-more" id="glossary-more" type="button">展开更多术语</button>
       </div>
@@ -655,7 +656,7 @@
     <section class="section photography-section" id="photography" aria-labelledby="photography-title">
       <div class="page-shell">
         <header class="section-heading split-heading"><div><p class="eyebrow"><span></span> 08 · ASTROPHOTOGRAPHY ACADEMY</p><h2 id="photography-title">把转瞬即逝的天象，认真留下来</h2></div><p>从手机拍月亮到赤道仪深空摄影：选点、器材、参数、对焦、叠加与后期，一步一步讲清楚，也说明每种方法带来的不同画面。</p></header>
-        <aside class="solar-warning"><strong>太阳安全警示</strong><p>拍摄或观察太阳前，必须把经过认证且完好无损的太阳滤光膜安装在望远镜或镜头<b>前端</b>。ND 滤镜、墨镜、烟熏玻璃和曝光过度胶片都不能替代。绝不能透过未滤光的光学设备看太阳。</p></aside>
+        <div class="solar-warning" role="note"><strong>太阳安全警示</strong><p>拍摄或观察太阳前，必须把经过认证且完好无损的太阳滤光膜安装在望远镜或镜头<b>前端</b>。ND 滤镜、墨镜、烟熏玻璃和曝光过度胶片都不能替代。绝不能透过未滤光的光学设备看太阳。</p></div>
         <section class="photo-workflow" aria-labelledby="photo-workflow-title">
           <div class="subsection-heading">
             <div><p class="mini-label">CONDITIONS → DECISION → CALCULATION</p><h3 id="photo-workflow-title">先判断能不能拍，再计算怎么拍</h3></div>
@@ -693,11 +694,11 @@
         </section>
         <div class="photo-tabs" id="photo-tabs" role="tablist" aria-label="选择天文摄影主题"></div>
         <div class="photography-layout">
-          <article class="photo-guide" id="photo-guide"></article>
-          <aside class="photo-sidebar">
+          <div class="photo-guide" id="photo-guide"></div>
+          <div class="photo-sidebar">
             <section class="photo-calculator"><p class="mini-label">UNTRACKED EXPOSURE</p><h3>星野曝光估算</h3><p>用简化 NPF 法则估算未跟踪星野不明显拖线的起始快门。实际仍需试拍放大检查。</p><label>镜头焦距（mm）<input id="photo-focal" type="number" min="4" max="1000" value="24"></label><div class="form-row"><label>光圈 f/<input id="photo-aperture" type="number" min="1" max="22" step="0.1" value="2.8"></label><label>像元（μm）<input id="photo-pixel" type="number" min="1" max="20" step="0.1" value="4.3"></label></div><button class="button button-ghost" id="photo-calculate" type="button">计算起始快门</button><div class="photo-result" id="photo-result"></div></section>
             <section class="shoot-checklist"><div class="personal-card-heading"><h3>出发前检查</h3><span>本机保存</span></div><div id="photo-checklist"></div><button class="text-button" id="print-photo-guide" type="button">打印当前教程与清单</button></section>
-          </aside>
+          </div>
         </div>
       </div>
     </section>

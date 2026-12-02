@@ -324,8 +324,9 @@
     if (!copy || !model) return;
     let node = copy.querySelector('.lab-assumptions');
     if (!node) {
-      node = doc.createElement('aside');
+      node = doc.createElement('div');
       node.className = 'lab-assumptions';
+      node.setAttribute('role', 'note');
       copy.appendChild(node);
     }
     node.setAttribute('aria-labelledby', `lab-${id}-assumptions-title`);

@@ -356,9 +356,9 @@
       fields: [
         { key: 'date', label: '日期', labelEn: 'Date', unit: 'YYYY-MM-DD', description: '实际测量日期，不是计划日期。', descriptionEn: 'The actual measurement date, not the planned date.' },
         { key: 'time', label: '时间', labelEn: 'Time', unit: 'HH:mm', description: '读取时角器的当地时刻；连续测量尽量保持 10 分钟间隔。', descriptionEn: 'Local clock time at each reading; keep roughly 10-minute intervals.' },
-        { key: 'altitude', label: '金星高度角', labelEn: 'Venus altitude', unit: '度', description: '从地平线量到金星的角；0° 在地平线，90° 在天顶。', descriptionEn: 'Angle from horizon to Venus; 0° horizon, 90° zenith.' },
-        { key: 'cloud', label: '云况', labelEn: 'Cloud', unit: '晴 / 薄云 / 阴', description: '只填“晴、薄云、阴”；有云遮挡时仍记录，不用估读代替。', descriptionEn: 'Use clear, thin cloud or overcast; record obstruction rather than guessing.' },
-        { key: 'notes', label: '备注', labelEn: 'Notes', unit: '文字', description: '记录金星是否贴近建筑、灯光或树梢。', descriptionEn: 'Note buildings, lights or tree tops near the sightline.' }
+        { key: 'altitude', label: '金星高度角', labelEn: 'Venus altitude', unit: '度', unitEn: 'degrees', description: '从地平线量到金星的角；0° 在地平线，90° 在天顶。', descriptionEn: 'Angle from horizon to Venus; 0° horizon, 90° zenith.' },
+        { key: 'cloud', label: '云况', labelEn: 'Cloud', unit: '晴 / 薄云 / 阴', unitEn: 'clear / thin cloud / overcast', description: '只填“晴、薄云、阴”；有云遮挡时仍记录，不用估读代替。', descriptionEn: 'Use clear, thin cloud or overcast; record obstruction rather than guessing.' },
+        { key: 'notes', label: '备注', labelEn: 'Notes', unit: '文字', unitEn: 'text', description: '记录金星是否贴近建筑、灯光或树梢。', descriptionEn: 'Note buildings, lights or tree tops near the sightline.' }
       ],
       validation: '至少 3 条同一地点记录，时间与高度角有效；把云层造成的离群点单独标注，不删除原始数据。', validationEn: 'At least three valid readings from one site; flag cloud-related outliers instead of deleting raw data.',
       discussion: '金星运动、纬度、日期与大气折射都会改变高度；直觉常忽略金星正快速接近或远离太阳。', discussionEn: 'Venus motion, latitude, date and refraction all matter; intuition often misses its rapid motion relative to the Sun.'
@@ -370,9 +370,9 @@
       fields: [
         { key: 'date', label: '日期', labelEn: 'Date', unit: 'YYYY-MM-DD', description: '实际测量日期。', descriptionEn: 'Actual measurement date.' },
         { key: 'time', label: '时间', labelEn: 'Time', unit: 'HH:mm', description: '每次读数对应的当地时刻。', descriptionEn: 'Local time for each reading.' },
-        { key: 'latitude', label: '当地纬度', labelEn: 'Site latitude', unit: '度，北正南负', description: '从可靠地图或坐标来源取得的十进制度数。', descriptionEn: 'Decimal degrees from a reliable map or coordinate source.' },
-        { key: 'altitude', label: '北极星高度角', labelEn: 'Polaris altitude', unit: '度', description: '独立读数；建议至少两条。', descriptionEn: 'Independent reading; at least two are recommended.' },
-        { key: 'notes', label: '误差与遮挡备注', labelEn: 'Error and obstruction notes', unit: '文字', description: '记录北极星是否被树梢遮挡、量角器是否摆正。', descriptionEn: 'Record obstruction and whether the scale was level.' }
+        { key: 'latitude', label: '当地纬度', labelEn: 'Site latitude', unit: '度，北正南负', unitEn: 'degrees, north positive', description: '从可靠地图或坐标来源取得的十进制度数。', descriptionEn: 'Decimal degrees from a reliable map or coordinate source.' },
+        { key: 'altitude', label: '北极星高度角', labelEn: 'Polaris altitude', unit: '度', unitEn: 'degrees', description: '独立读数；建议至少两条。', descriptionEn: 'Independent reading; at least two are recommended.' },
+        { key: 'notes', label: '误差与遮挡备注', labelEn: 'Error and obstruction notes', unit: '文字', unitEn: 'text', description: '记录北极星是否被树梢遮挡、量角器是否摆正。', descriptionEn: 'Record obstruction and whether the scale was level.' }
       ],
       validation: '至少 2 次读数，纬度与高度在合法范围；偏差绝对值较大时应先检查仪器和找星是否正确。', validationEn: 'At least two readings in valid ranges; large deviations require checking the instrument and star identification first.',
       discussion: '北极星并不正好位于天极，且低空折射会抬高视高度；量角器与重锤线误差通常大于 0.75°。', discussionEn: 'Polaris is not exactly at the pole and low-altitude refraction raises apparent altitude; homemade instrument error often exceeds 0.75°.'
@@ -384,9 +384,9 @@
       fields: [
         { key: 'date', label: '日期', labelEn: 'Date', unit: 'YYYY-MM-DD', description: '实际观察日期。', descriptionEn: 'Actual observation date.' },
         { key: 'time', label: '时间', labelEn: 'Time', unit: 'HH:mm', description: '拍摄或观察的当地时刻。', descriptionEn: 'Local observation time.' },
-        { key: 'terminator', label: '明暗界线位置', labelEn: 'Terminator position', unit: '文字', description: '例如“左侧靠近雨海”；不确定时写“不确定”。', descriptionEn: 'For example “left near Mare Imbrium”; write “uncertain” if unsure.' },
-        { key: 'phaseEstimate', label: '自己估计的月龄', labelEn: 'Your phase-age estimate', unit: '天', description: '根据亮面比例与已知日期估算，不需要精确。', descriptionEn: 'Estimate from illuminated fraction and date; precision is not required.' },
-        { key: 'notes', label: '设备与备注', labelEn: 'Equipment and notes', unit: '文字', description: '记录设备、月面方向与云况。', descriptionEn: 'Record equipment, lunar orientation and clouds.' }
+        { key: 'terminator', label: '明暗界线位置', labelEn: 'Terminator position', unit: '文字', unitEn: 'text', description: '例如“左侧靠近雨海”；不确定时写“不确定”。', descriptionEn: 'For example “left near Mare Imbrium”; write “uncertain” if unsure.' },
+        { key: 'phaseEstimate', label: '自己估计的月龄', labelEn: 'Your phase-age estimate', unit: '天', unitEn: 'days', description: '根据亮面比例与已知日期估算，不需要精确。', descriptionEn: 'Estimate from illuminated fraction and date; precision is not required.' },
+        { key: 'notes', label: '设备与备注', labelEn: 'Equipment and notes', unit: '文字', unitEn: 'text', description: '记录设备、月面方向与云况。', descriptionEn: 'Record equipment, lunar orientation and clouds.' }
       ],
       validation: '至少 3 个不同日期，明暗界线描述不为空；农历日期只是选择窗口，真正计算需完整公历日期与时刻。', validationEn: 'At least three different dates with a terminator description; phase calculation needs full Gregorian date and time.',
       discussion: '月相取决于太阳—月球—地球几何，不是地球影子；后者是月食机制。折射与目视方向也可能让亮暗界线判断偏移。', discussionEn: 'Phase depends on Sun–Moon–Earth geometry, not Earth’s shadow, which causes eclipses; refraction and orientation can shift visual judgments.'

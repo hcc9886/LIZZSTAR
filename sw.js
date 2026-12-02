@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lizzstar-v1.8.0';
+const CACHE_NAME = 'lizzstar-v1.9.0';
 const PRECACHE = [
   './',
   './index.html',
@@ -57,7 +57,9 @@ const PRECACHE = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE))
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(PRECACHE))
+      .then(() => self.skipWaiting())
   );
 });
 

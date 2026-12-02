@@ -368,7 +368,7 @@
       const rows = field.key === 'notes' ? 2 : 3;
       control = `<textarea ${common} rows="${rows}" maxlength="1000">${escapeHTML(row[field.key] || '')}</textarea>`;
     }
-    return `<label for="${escapeHTML(id)}">${escapeHTML(label)}${control}<small id="${escapeHTML(id)}-help">${escapeHTML(description)}${field.unit ? ` (${escapeHTML(field.unit)})` : ''}</small></label>`;
+    return `<label for="${escapeHTML(id)}">${escapeHTML(label)}${control}<small id="${escapeHTML(id)}-help">${escapeHTML(description)}${field.unit ? ` (${escapeHTML(language() === 'en' && field.unitEn ? field.unitEn : field.unit)})` : ''}</small></label>`;
   }
 
   function renderAbilities(course, draft) {
@@ -386,7 +386,7 @@
     return `<section class="field-courses" aria-labelledby="field-courses-title">
       <p class="scope-note field-course-scope"><strong>${escapeHTML(choose('实测与精度边界', 'Field work and precision limits'))}</strong> ${escapeHTML(choose('三个课程均使用手工读数；不自动定位、不连接后端。汇总只用于检查趋势与误差，不是精密星历、测绘或导航结果。', 'All three courses use manual readings with no automatic geolocation or backend. Summaries check trends and errors only; they are not precision ephemerides, surveys or navigation products.'))}</p>
       <div class="field-course-tabs" role="tablist" aria-label="${escapeHTML(choose('选择实测课程', 'Choose a field course'))}">${list.map(item => `<button type="button" role="tab" id="field-course-tab-${escapeHTML(item.id)}" aria-controls="field-course-panel" aria-selected="${item.id === course.id}" tabindex="${item.id === course.id ? '0' : '-1'}" data-select-field-course="${escapeHTML(item.id)}">${escapeHTML(en ? item.nameEn : item.name)}</button>`).join('')}</div>
-      <article class="almanac-card field-course-card" id="field-course-panel" role="tabpanel" aria-labelledby="field-course-tab-${escapeHTML(course.id)}" tabindex="-1">
+      <div class="almanac-card field-course-card" id="field-course-panel" role="tabpanel" aria-labelledby="field-course-tab-${escapeHTML(course.id)}" tabindex="-1">
         <header class="field-course-header"><div><p class="mini-label">FIELD COURSE · ${escapeHTML(course.id)}</p><h3>${escapeHTML(en ? course.nameEn : course.name)}</h3></div><p>${escapeHTML(en ? course.durationEn : course.duration)}</p></header>
         <div class="field-course-brief"><section><h4>${escapeHTML(choose('器材最低要求', 'Minimum equipment'))}</h4><p>${escapeHTML(en ? course.equipmentEn : course.equipment)}</p></section><section><h4>${escapeHTML(choose('验收标准', 'Validation criteria'))}</h4><p>${escapeHTML(en ? course.validationEn : course.validation)}</p></section></div>
         <details class="field-course-steps"><summary>${escapeHTML(choose('查看测量步骤（共 5 步）', 'View the five measuring steps'))}</summary><ol>${(en ? course.stepsEn : course.steps).map(step => `<li>${escapeHTML(step)}</li>`).join('')}</ol></details>
@@ -406,7 +406,7 @@
         <div id="field-course-errors" class="field-course-errors" role="alert" hidden></div>
         <div id="field-course-result" class="field-course-result" aria-live="polite"></div>
         <section class="field-course-discussion"><h4>${escapeHTML(choose('误差与替代解释', 'Errors and alternative explanations'))}</h4><p>${escapeHTML(en ? course.discussionEn : course.discussion)}</p></section>
-      </article>
+      </div>
     </section>`;
   }
 
