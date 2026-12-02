@@ -155,7 +155,14 @@
     }
     if (type === 'photoPlans') {
       if (!identifier(value.id) || !identifier(value.guideId)) return null;
-      return { id: identifier(value.id), guideId: identifier(value.guideId), conditions: payloadObject(value.conditions), decision: text(value.decision, 3000), calculations: payloadObject(value.calculations), createdAt: isoDate(value.createdAt) || now() };
+      const review = isObject(value.review) ? {
+        status: ['planned', 'done', 'missed'].includes(value.review.status) ? value.review.status : 'planned',
+        actualResult: text(value.review.actualResult, 2000),
+        weather: text(value.review.weather, 500),
+        notes: text(value.review.notes, 2000),
+        updatedAt: isoDate(value.review.updatedAt) || null
+      } : null;
+      return { id: identifier(value.id), guideId: identifier(value.guideId), conditions: payloadObject(value.conditions), decision: text(value.decision, 3000), calculations: payloadObject(value.calculations), createdAt: isoDate(value.createdAt) || now(), review };
     }
     if (type === 'games') {
       const game = identifier(value.game, 40);

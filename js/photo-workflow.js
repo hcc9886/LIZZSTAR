@@ -275,13 +275,41 @@ window.LIZZ_PHOTO_WORKFLOW = (() => {
     }
   }
 
+  function planText(plan) {
+    const input = plan.conditions || {};
+    const start = plan.calculations?.starting || {};
+    const target = TARGETS[input.target];
+    const review = plan.review || {};
+    const status = { planned: choose('待执行', 'Planned'), done: choose('已完成', 'Completed'), missed: choose('未完成', 'Missed') }[review.status || 'planned'] || review.status;
+    return [
+      'LIZZSTAR · ' + choose('摄影计划', 'Photo plan'),
+      `${choose('计划 ID', 'Plan ID')}: ${plan.id}`,
+      `${choose('目标', 'Target')}: ${target ? target[LIZZ.language === 'en' ? 1 : 0] : plan.guideId}`,
+      `${choose('计划日期', 'Planned date')}: ${input.date || '—'}`,
+      `${choose('地点', 'Site')}: ${input.site || '—'}`,
+      `${choose('传感器 / 焦距 / 光圈', 'Sensor / focal / aperture')}: ${input.sensor || '—'} / ${input.focal ?? '—'} mm / f/${input.aperture ?? '—'}`,
+      `${choose('起始参数', 'Starting settings')}: ${start.aperture ? `f/${start.aperture} · ${formatShutter(start.shutterSeconds)} · ISO ${start.iso}` : '—'}`,
+      `${choose('决策', 'Decision')}: ${plan.decision || '—'}`,
+      '',
+      '— ' + choose('复盘', 'Review') + ' —',
+      `${choose('状态', 'Status')}: ${status}`,
+      `${choose('实际结果', 'Actual result')}: ${review.actualResult || '—'}`,
+      `${choose('天气 / 视宁', 'Weather / seeing')}: ${review.weather || '—'}`,
+      `${choose('复盘笔记', 'Review notes')}: ${review.notes || '—'}`,
+      '',
+      choose('本地生成；参数是试拍起点，不是成像保证或天气预报。', 'Generated locally; settings are starting points, not an imaging guarantee or weather forecast.')
+    ].join('\n');
+  }
+
   function renderPlans() {
     const plans = readStore('photoPlans', []);
     $('#photo-plan-list').innerHTML = plans.length ? plans.map(plan => {
       const input = plan.conditions || {};
       const target = TARGETS[input.target];
       const start = plan.calculations?.starting || {};
-      return `<article class="saved-item" data-photo-plan-record="${escapeHTML(plan.id)}" tabindex="-1"><button class="delete-item" type="button" data-delete-photo-plan="${escapeHTML(plan.id)}" aria-label="${choose('删除计划', 'Delete plan')}">×</button><small>${escapeHTML(formatDate(plan.createdAt))} · ${escapeHTML(input.site || choose('未指定地点', 'No site specified'))}</small><h4>${escapeHTML(target ? target[LIZZ.language === 'en' ? 1 : 0] : plan.guideId)}</h4><p>${escapeHTML(plan.decision)}</p><small>${start.aperture ? `f/${start.aperture} · ${formatShutter(start.shutterSeconds)} · ISO ${start.iso}` : choose('起始参数未保存', 'Starting settings unavailable')}</small><button class="text-button" type="button" data-load-photo-plan="${escapeHTML(plan.id)}">${choose('载入条件并重算', 'Load conditions and recalculate')}</button></article>`;
+      const review = plan.review || {};
+      const status = { planned: choose('待执行', 'Planned'), done: choose('已完成', 'Completed'), missed: choose('未完成', 'Missed') }[review.status || 'planned'];
+      return `<article class="saved-item" data-photo-plan-record="${escapeHTML(plan.id)}" tabindex="-1"><button class="delete-item" type="button" data-delete-photo-plan="${escapeHTML(plan.id)}" aria-label="${choose('删除计划', 'Delete plan')}">×</button><small>${escapeHTML(formatDate(plan.createdAt))} · ${escapeHTML(input.site || choose('未指定地点', 'No site specified'))}</small><h4>${escapeHTML(target ? target[LIZZ.language === 'en' ? 1 : 0] : plan.guideId)}</h4><p>${escapeHTML(plan.decision)}</p><small>${start.aperture ? `f/${start.aperture} · ${formatShutter(start.shutterSeconds)} · ISO ${start.iso}` : choose('起始参数未保存', 'Starting settings unavailable')}</small><p class="plan-status">${choose('复盘状态', 'Review status')}：${escapeHTML(status)}</p><details class="plan-review"><summary>${review.updatedAt ? choose('查看或更新复盘', 'View or update review') : choose('填写复盘', 'Add a review')}</summary><form data-plan-review="${escapeHTML(plan.id)}"><label>${choose('状态', 'Status')}<select name="status"><option value="planned"${(review.status || 'planned') === 'planned' ? ' selected' : ''}>${choose('待执行', 'Planned')}</option><option value="done"${review.status === 'done' ? ' selected' : ''}>${choose('已完成', 'Completed')}</option><option value="missed"${review.status === 'missed' ? ' selected' : ''}>${choose('未完成', 'Missed')}</option></select></label><label>${choose('实际结果', 'Actual result')}<textarea name="actualResult" rows="2" maxlength="2000">${escapeHTML(review.actualResult || '')}</textarea></label><label>${choose('天气 / 视宁', 'Weather / seeing')}<input name="weather" type="text" maxlength="500" value="${escapeHTML(review.weather || '')}"></label><label>${choose('复盘笔记', 'Review notes')}<textarea name="notes" rows="2" maxlength="2000">${escapeHTML(review.notes || '')}</textarea></label><button class="button button-ghost" type="submit">${choose('保存复盘', 'Save review')}</button></form></details><div class="plan-actions"><button class="text-button" type="button" data-load-photo-plan="${escapeHTML(plan.id)}">${choose('载入条件并重算', 'Load conditions and recalculate')}</button><button class="text-button" type="button" data-export-photo-plan="${escapeHTML(plan.id)}">${choose('导出计划文本', 'Export plan text')}</button></div></article>`;
     }).join('') : `<div class="empty-state">${choose('还没有摄影计划。生成后可保存，并导出到其他设备。', 'No photo plans yet. Generate and save one, or export it to another device.')}</div>`;
   }
 
@@ -299,6 +327,21 @@ window.LIZZ_PHOTO_WORKFLOW = (() => {
     Object.entries(values).forEach(([key, value]) => { const node = $(`#${key}`); if (node) node.value = value; });
     calculate({ startPhase: input.startPhase || 'day' });
     $('#photo-workflow-result').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  }
+
+  function exportPlan(id) {
+    const plan = readStore('photoPlans', []).find(item => String(item.id) === id);
+    if (!plan) return;
+    const blob = new Blob([planText(plan)], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `LIZZSTAR-plan-${id}.txt`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast(choose('计划文本已导出。', 'Plan text exported.'));
   }
 
   function remove(id) {
@@ -473,8 +516,31 @@ window.LIZZ_PHOTO_WORKFLOW = (() => {
     $('#photo-plan-list').addEventListener('click', event => {
       const loadButton = event.target.closest('[data-load-photo-plan]');
       const deleteButton = event.target.closest('[data-delete-photo-plan]');
+      const exportButton = event.target.closest('[data-export-photo-plan]');
       if (loadButton) load(loadButton.dataset.loadPhotoPlan);
       else if (deleteButton) remove(deleteButton.dataset.deletePhotoPlan);
+      else if (exportButton) exportPlan(exportButton.dataset.exportPhotoPlan);
+    });
+    $('#photo-plan-list').addEventListener('submit', event => {
+      const form = event.target.closest('[data-plan-review]');
+      if (!form) return;
+      event.preventDefault();
+      const id = form.dataset.planReview;
+      const records = readStore('photoPlans', []);
+      const plan = records.find(item => String(item.id) === String(id));
+      if (!plan) return;
+      const review = {
+        status: form.elements.status.value,
+        actualResult: form.elements.actualResult.value.trim(),
+        weather: form.elements.weather.value.trim(),
+        notes: form.elements.notes.value.trim(),
+        updatedAt: new Date().toISOString()
+      };
+      const next = records.map(item => String(item.id) === String(id) ? { ...item, review } : item);
+      if (writeStore('photoPlans', next)) {
+        toast(choose('复盘已保存。', 'Review saved.'));
+        renderPlans();
+      }
     });
     $('#photo-decision-tools').addEventListener('submit', event => {
       const form = event.target.closest('[data-photo-tool-form]');
@@ -512,5 +578,7 @@ window.LIZZ_PHOTO_WORKFLOW = (() => {
     refreshAll();
   }
 
-  return { init, render: renderPlans, refresh: refreshAll };
+  const api = { init, render: renderPlans, refresh: refreshAll, planText };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  return api;
 })();

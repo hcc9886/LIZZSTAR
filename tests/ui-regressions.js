@@ -145,6 +145,14 @@ test('星座卡使用 64×64 内联缩略图', () => {
   assert.match(data, /stars:\s*\[/);
 });
 
+test('摄影计划支持复盘与文本导出', () => {
+  const workflow = read('js/photo-workflow.js');
+  assert.match(workflow, /data-plan-review/);
+  assert.match(workflow, /data-export-photo-plan/);
+  assert.match(workflow, /planText/);
+  assert.match(read('js/schema.js'), /actualResult/);
+});
+
 test('猎户座同一星区多天体对照已接线', () => {
   assert.match(index, /id="orion-atlas"/);
   assert.match(index, /id="orion-svg"/);

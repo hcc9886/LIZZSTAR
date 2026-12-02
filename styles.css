@@ -1889,3 +1889,12 @@ input[type="range"] { --range-track: #3c2d50; }
 .cosmic-timeline-list strong { display: block; color: var(--text); font-size: 13px; }
 .cosmic-timeline-list p { margin: 3px 0 0; color: var(--muted); font-size: 11px; line-height: 1.75; }
 @media (max-width: 760px) { .cosmic-timeline { padding: 18px; } .cosmic-timeline-head { align-items: flex-start; flex-direction: column; } .cosmic-timeline-head p { text-align: left; } .cosmic-timeline-list li { grid-template-columns: 84px 1px minmax(0, 1fr); gap: 10px; } .timeline-age { font-size: 9px; } }
+
+/* Photo plan review */
+.plan-status { margin: 6px 0 0; color: var(--teal); font-size: 10px; }
+.plan-review { margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(229,207,235,.14); }
+.plan-review summary { color: var(--gold); font-size: 11px; cursor: pointer; }
+.plan-review form { display: grid; gap: 8px; margin-top: 10px; }
+.plan-review label { display: grid; gap: 4px; color: var(--muted); font-size: 10px; }
+.plan-review textarea { resize: vertical; min-height: 52px; }
+.plan-actions { display: flex; flex-wrap: wrap; gap: 10px 16px; margin-top: 10px; }
