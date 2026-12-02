@@ -138,7 +138,7 @@ test('page, offline cache and static translations include the celestial guide', 
   assert.match(index, /<script src="js\/celestial-guide\.js" defer><\/script>/);
   assert.match(index, /二十八种探索入口/);
   assert.doesNotMatch(index, /二十四种探索入口/);
-  assert.match(sw, /lizzstar-v1\.9\.0/);
+  assert.match(sw, /lizzstar-v1\.10\.0/);
   assert.match(sw, /'\.\/js\/celestial-guide\.js'/);
   assert.match(core, /'二十八种探索入口': 'Twenty-eight ways to explore'/);
   assert.match(core, /'恒星与行星，都有可验证的档案'/);

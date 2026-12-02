@@ -1,4 +1,5 @@
-const CACHE_NAME = 'lizzstar-v1.9.0';
+// 版本只用于更新预缓存与清理旧缓存；资源请求采用网络优先，在线时能立即拿到新文件。
+const CACHE_NAME = 'lizzstar-v1.10.0';
 const PRECACHE = [
   './',
   './index.html',
@@ -108,17 +109,19 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith((async () => {
-    const cached = await caches.match(request);
-    if (cached) return cached;
-
-    const response = await fetch(request);
-    if (response.ok && isSameOrigin(response.url)) {
-      event.waitUntil(
-        caches.open(CACHE_NAME)
-          .then((cache) => cache.put(request, response.clone()))
-          .catch(() => {})
-      );
+    try {
+      const response = await fetch(request);
+      if (response.ok && isSameOrigin(response.url)) {
+        event.waitUntil(
+          caches.open(CACHE_NAME)
+            .then((cache) => cache.put(request, response.clone()))
+            .catch(() => {})
+        );
+      }
+      return response;
+    } catch {
+      const cached = await caches.match(request);
+      return cached || Response.error();
     }
-    return response;
   })());
 });
