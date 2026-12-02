@@ -16,7 +16,7 @@
   };
   let lastDialogFocus = null;
 
-  function section(id) { document.getElementById(id)?.scrollIntoView({ behavior: LIZZ.motion.scrollBehavior() }); }
+  function section(id, instant = false) { document.getElementById(id)?.scrollIntoView({ behavior: instant ? 'auto' : LIZZ.motion.scrollBehavior() }); }
   function byId(list, id) { return list.find(item => item.id === id); }
   function listPair(object, key, ordered = false) {
     const values = LIZZ.language === 'en' && object[`${key}En`] ? object[`${key}En`] : object[key] || [];
@@ -92,7 +92,8 @@
     const target = document.getElementById(type || 'home');
     if (target) {
       state.currentSection = type || 'home';
-      if (focus) { section(target.id); LIZZ_A11Y.focusSection(target.id); }
+      section(target.id, !focus);
+      if (focus) LIZZ_A11Y.focusSection(target.id);
     }
   }
 
