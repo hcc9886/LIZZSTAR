@@ -108,6 +108,11 @@
     return `<svg viewBox="0 0 200 115" aria-hidden="true">${lines}${stars}</svg>`;
   }
 
+  function constellationThumb(item) {
+    if (item.stars?.length) return `<span class="constellation-thumb" aria-hidden="true">${miniConstellationSVG(item)}</span>`;
+    return `<span class="constellation-thumb is-monogram" aria-hidden="true">${escapeHTML(item.abbr)}</span>`;
+  }
+
   function renderFacts() {
     $('#fact-constellations').textContent = DATA.constellations.length;
     $('#fact-lessons').textContent = DATA.lessons.length;
@@ -287,7 +292,7 @@ let atlasTouchGuard = null;
     const q = state.constellationQuery.toLowerCase();
     const matches = DATA.constellations.filter(item => `${item.name}${item.nameEn}${item.latin}${item.abbr}${pick(item, 'feature')}`.toLowerCase().includes(q));
     const visible = matches.slice(0, state.constellationLimit);
-    $('#constellation-grid').innerHTML = visible.length ? visible.map(item => `<button class="constellation-card" type="button" data-open-constellation="${item.id}"><span class="constellation-abbr">${escapeHTML(item.abbr)}</span><h4>${escapeHTML(pick(item, 'name'))}</h4><span class="star-latin">${escapeHTML(item.latin)}</span><p>${escapeHTML(pick(item, 'feature'))}</p><small>${escapeHTML(pick(item, 'season'))} · ${formatNumber(item.area)} ${choose('平方度', 'sq. deg.')}</small></button>`).join('') : emptyContent(choose('没有匹配的星座。试试拉丁名、缩写或中文名。', 'No constellation matches. Try a Chinese or Latin name, or an abbreviation.'));
+    $('#constellation-grid').innerHTML = visible.length ? visible.map(item => `<button class="constellation-card" type="button" data-open-constellation="${item.id}">${constellationThumb(item)}<span class="constellation-abbr">${escapeHTML(item.abbr)}</span><h4>${escapeHTML(pick(item, 'name'))}</h4><span class="star-latin">${escapeHTML(item.latin)}</span><p>${escapeHTML(pick(item, 'feature'))}</p><small>${escapeHTML(pick(item, 'season'))} · ${formatNumber(item.area)} ${choose('平方度', 'sq. deg.')}</small></button>`).join('') : emptyContent(choose('没有匹配的星座。试试拉丁名、缩写或中文名。', 'No constellation matches. Try a Chinese or Latin name, or an abbreviation.'));
     $('#constellation-count').textContent = choose(`${matches.length} / ${DATA.constellations.length} 个星座`, `${matches.length} / ${DATA.constellations.length} constellations`);
     $('#constellation-more').hidden = state.constellationLimit >= matches.length;
   }

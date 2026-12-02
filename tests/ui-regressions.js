@@ -135,6 +135,16 @@ test('后期流程清单可勾选且移动端参数表使用容器查询', () =>
   assert.match(styles, /content: attr\(data-label\)/);
 });
 
+test('星座卡使用 64×64 内联缩略图', () => {
+  const app = read('app.js');
+  assert.match(app, /constellationThumb/);
+  assert.match(app, /class="constellation-thumb/);
+  assert.match(styles, /\.constellation-thumb \{/);
+  const data = ['constellations-1.js', 'constellations-2.js', 'constellations-3.js', 'constellations-4.js', 'constellation-diagrams.js', 'constellation-diagrams-extra.js', 'constellation-diagrams-remaining.js']
+    .map(file => read(`data/${file}`)).join('\n');
+  assert.match(data, /stars:\s*\[/);
+});
+
 test('星空游戏专区包含五款可玩且有本机记录', () => {
   assert.match(index, /id="games-grid"/);
   assert.match(index, /<script src="js\/games.js" defer><\/script>/);
