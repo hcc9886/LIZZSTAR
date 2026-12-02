@@ -125,6 +125,16 @@ test('2026 天象日历已接入并包含月全食与流星雨', () => {
   assert.match(data, /geminids-2026/);
 });
 
+test('后期流程清单可勾选且移动端参数表使用容器查询', () => {
+  const app = read('app.js');
+  assert.match(app, /data-post-step/);
+  assert.match(app, /postprocessing-step/);
+  assert.match(app, /lizzstar-photo-checklist/);
+  assert.match(index, /id="postprocessing-routes"/);
+  assert.match(styles, /@container \(max-width: 720px\)/);
+  assert.match(styles, /content: attr\(data-label\)/);
+});
+
 test('实时星图模式具备暂停、隐藏页保护与手动编辑退出', () => {
   const button = index.match(/<button[^>]*id="sky-live"[^>]*>/);
   assert.ok(button, '缺少 #sky-live 控件');

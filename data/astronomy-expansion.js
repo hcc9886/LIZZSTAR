@@ -435,4 +435,137 @@
       source: 'IMO 2026 Table 5（太阳黄经）；月相由本地 astronomy-engine 计算。', sourceEn: 'IMO 2026 Table 5 (solar longitude); Moon phase calculated locally with astronomy-engine.'
     }
   ];
+
+  content.postprocessingGuidance = {
+    'single-sky': {
+      skip: [
+        '不校正暗角与畸变，堆栈边缘会出现亮度差和星点错位。',
+        '白平衡不统一，堆栈后天空出现色偏，后期很难单独校正。',
+        '亮度与色度一起降噪，暗弱星点会被抹掉或留下色斑。',
+        '不分别对齐天空与地景，地景会随星点对齐而模糊或拉扯。',
+        '一次性猛拉会把噪声和光晕一起放大，掩盖真实结构。',
+        '天空与地景用同一降噪强度，总有一侧变糊或噪点残留。',
+        '不做最终检查，缩图看不出星点色边和光晕，输出后才发现。'
+      ],
+      skipEn: [
+        'Without optical correction, stacking edges show brightness steps and star misalignment.',
+        'Inconsistent white balance leaves a colour cast that is hard to correct after stacking.',
+        'Joint luminance/chroma denoising erases faint stars or leaves colour blotches.',
+        'Without separate sky/foreground alignment, the landscape blurs or warps with star alignment.',
+        'One aggressive stretch amplifies noise and halos together, hiding real structure.',
+        'The same denoise strength on sky and foreground leaves one side soft or noisy.',
+        'Without a final check, star fringes and halos only appear after export.'
+      ],
+      tools: '你需要能完成星点对齐堆栈、背景提取、拉伸与降噪的工具。参考：Siril（开源）、Sequator（星野堆栈）、GraXpert（背景/降噪）、PixInsight（付费全流程）。',
+      toolsEn: 'You need star alignment/stacking, background extraction, stretching and denoising. Examples: Siril (open source), Sequator (star-field stacking), GraXpert (background/denoise), PixInsight (paid, full workflow).'
+    },
+    'star-trails': {
+      skip: [
+        '不校正暗角，堆栈后轨迹两端亮度不一致。',
+        '不剔除飞机、卫星或含云单张，轨迹会出现断点或亮线。',
+        '用平均值而非最大值/变亮混合，星轨会被平均掉。',
+        '地景参与最大值堆叠会过曝成白块。',
+        '不检查间隔，轨迹断点会被误认为流星或后期失败。',
+        '星轨与地景影调割裂，画面像两张照片拼贴。'
+      ],
+      skipEn: [
+        'Uncorrected vignetting makes trail brightness uneven across the frame.',
+        'Unrejected aircraft, satellite or cloudy frames leave gaps or bright lines.',
+        'Averaging instead of maximum/lighten blending removes the trails.',
+        'A foreground included in maximum stacking clips to white.',
+        'Unchecked gaps look like meteors or processing failures.',
+        'Mismatched trail and foreground tones look like a pasted composite.'
+      ],
+      tools: '你需要能完成最大值/变亮堆栈与地景保护的工具。参考：Sequator、StarStaX、Siril；地景可用任意 RAW 编辑器单独处理。',
+      toolsEn: 'You need maximum/lighten stacking with foreground protection. Examples: Sequator, StarStaX, Siril; process the foreground separately in any RAW editor.'
+    },
+    'milky-way-panorama': {
+      skip: [
+        '不统一镜头校正与白平衡，接缝出现亮度或颜色跳变。',
+        '逐张猛拉或强降噪，拼接后亮度不均且细节丢失。',
+        '重叠不足，拼接软件找不到足够匹配点，出现空洞。',
+        '逐张拉伸天空，拼接后亮度呈条带。',
+        '天空与地景一起处理，接缝处出现重影。',
+        '不检查接缝，缩图看不出，输出大图才见亮带。',
+        '不检查色带和地景变形，输出后无法回退。'
+      ],
+      skipEn: [
+        'Inconsistent lens correction or white balance creates brightness/colour jumps at seams.',
+        'Per-frame aggressive stretching or denoising produces uneven brightness and lost detail.',
+        'Too little overlap leaves too few matching points and creates holes.',
+        'Stretching each sky frame separately produces brightness bands.',
+        'Processing sky and foreground together creates ghosting at seams.',
+        'Unchecked seams look fine in thumbnails but reveal bright bands in the final image.',
+        'Unchecked colour banding and foreground warping cannot be undone after export.'
+      ],
+      tools: '你需要能完成拼接、投影与接缝羽化的工具。参考：Hugin（开源）、PTGui、Affinity Photo、Photoshop、Siril（拼接/校准）。',
+      toolsEn: 'You need stitching, projection and seam feathering. Examples: Hugin (open source), PTGui, Affinity Photo, Photoshop, Siril (stitching/calibration).'
+    },
+    'deep-sky': {
+      skip: [
+        '没有暗场与平场，热噪点、暗角和尘影会留在最终图。',
+        '亮帧校准不一致，堆栈后背景梯度与噪点增加。',
+        '不剔除异常帧，卫星线或云帧污染堆栈。',
+        '不去背景梯度就拉伸，背景出现大片色块。',
+        '过早或过度拉伸，星云与噪声一起爆掉。',
+        '星点与星云用同一饱和，星云变色或星点死白。',
+        '过度降噪抹掉细节，输出锐化又制造光晕。'
+      ],
+      skipEn: [
+        'Without darks and flats, hot pixels, vignetting and dust shadows remain in the final image.',
+        'Inconsistent light-frame calibration adds background gradients and noise after stacking.',
+        'Unrejected anomalous frames let satellite trails or clouds contaminate the stack.',
+        'Stretching before gradient removal produces large colour patches.',
+        'Premature or excessive stretching blows out nebula and noise together.',
+        'The same saturation on stars and nebula either shifts nebula colour or clips stars.',
+        'Excessive denoising erases detail, and output sharpening then creates halos.'
+      ],
+      tools: '你需要能完成校准、堆栈、背景提取与色彩校准的工具。参考：Siril（开源全流程）、PixInsight（付费）、GraXpert（背景/降噪）、DeepSkyStacker。',
+      toolsEn: 'You need calibration, stacking, background extraction and colour calibration. Examples: Siril (open-source workflow), PixInsight (paid), GraXpert (background/denoise), DeepSkyStacker.'
+    },
+    planetary: {
+      skip: [
+        '不拍高帧率视频，选帧没有足够清晰样本。',
+        '不排序选帧，堆栈混入模糊帧，锐度反而下降。',
+        '选帧比例过高会拖累结果；过低则信噪比不足。',
+        '不对齐，边缘细节会被平均掉。',
+        '锐化过度产生振铃，看似更清楚其实是伪细节。',
+        'RGB 未对齐，月面或行星边缘出现彩边。',
+        '不检查振铃与彩边，输出后无法补救。'
+      ],
+      skipEn: [
+        'Without high-frame-rate video there are too few sharp samples to select.',
+        'Without ranking, blurred frames enter the stack and reduce sharpness.',
+        'Selecting too high a percentage includes blur; too low a percentage lacks signal-to-noise.',
+        'Without alignment, edge detail is averaged away.',
+        'Over-sharpening creates ringing that looks like detail but is an artefact.',
+        'Misaligned RGB channels leave colour fringes on lunar or planetary limbs.',
+        'Unchecked ringing and fringes cannot be fixed after export.'
+      ],
+      tools: '你需要能完成视频分解、选帧、堆栈与小波锐化的工具。参考：AutoStakkert!、RegiStax、Siril、PIPP（预处理）。',
+      toolsEn: 'You need video splitting, frame selection, stacking and wavelet sharpening. Examples: AutoStakkert!, RegiStax, Siril, PIPP (pre-processing).'
+    },
+    'light-phenomena': {
+      skip: [
+        '先提亮阴影，高光死白后无法恢复。',
+        '不确认高光信息，RAW 也救不回纯白。',
+        '阴影提亮过度，噪点和色断层出现。',
+        '色温过暖，画面失去真实暮色。',
+        '天空与地景曝光差太大，单张无法兼顾。',
+        '局部色彩不统一，天空出现偏色块。',
+        '不放大检查，输出后才发现噪点和色带。'
+      ],
+      skipEn: [
+        'Lifting shadows first can clip highlights beyond recovery.',
+        'Without checking highlight information, even RAW cannot recover pure white.',
+        'Excessive shadow lifting produces noise and posterization.',
+        'Over-warming removes the true twilight colour.',
+        'Too great a sky/foreground exposure range cannot be balanced in one frame.',
+        'Inconsistent local colour creates patches in the sky.',
+        'Without magnification checks, noise and banding only appear after export.'
+      ],
+      tools: '你需要能完成 RAW 高光恢复、渐变与局部调整的工具。参考：Lightroom、darktable（开源）、RawTherapee（开源）、Affinity Photo。',
+      toolsEn: 'You need RAW highlight recovery, gradients and local adjustments. Examples: Lightroom, darktable (open source), RawTherapee (open source), Affinity Photo.'
+    }
+  };
 })();

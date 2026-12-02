@@ -145,6 +145,7 @@ window.LIZZ = (() => {
     '2026 天象日历': '2026 sky calendar', '日期与来源固定，不依赖网络；月相与可见条件以当地实际为准。': 'Dates and sources are fixed and need no network; Moon phase and visibility depend on local conditions.',
     '观测条件': 'Conditions', '拍摄提示': 'Photo tip', '来源': 'Source', '已过去': 'Past', '今天': 'Today', '即将': 'Upcoming',
     '月食': 'Lunar eclipse', '流星雨': 'Meteor shower', '2026 天象日历尚未载入。': 'The 2026 sky calendar has not loaded.',
+    '跳过会怎样': 'If skipped', '软件无关工具链': 'Software-agnostic toolchain',
     '同时给出 500 法则、简化 NPF 与赤纬修正 NPF。赤纬越低，星星移动越快，所需曝光越短。': 'Shows the 500 rule, simplified NPF and declination-corrected NPF together. Lower declination means faster apparent motion and a shorter exposure.',
     '星名辞典': 'Star-name lexicon', '四季方位速查': 'Seasonal position quick guide',
     '亮星相对位置卡': 'Relative bright-star position cards',

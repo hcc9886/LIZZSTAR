@@ -38,6 +38,14 @@ count(D.constellations, 88, '星座'); count(D.stars, 68, '恒星'); count(D.les
 count(D.quotes, 17, '名言'); count(D.starWishes, 12, '星愿');
 count((D.constellations || []).filter(item => item.stars?.length), 88, '认星示意图');
 count(D.topics, 13, '跨学科专题'); count(D.skyEvents2026, 4, '2026天象');
+(D.postprocessingRoutes || []).forEach(route => {
+  if (!Array.isArray(route.steps) || route.steps.length < 6) errors.push(`后期路线/${route.id} 步骤少于 6`);
+  const guidance = D.postprocessingGuidance?.[route.id];
+  if (!guidance) { errors.push(`后期路线/${route.id} 缺少跳过说明`); return; }
+  if (!Array.isArray(guidance.skip) || guidance.skip.length !== route.steps.length) errors.push(`后期路线/${route.id} 跳过说明数量不匹配`);
+  if (!Array.isArray(guidance.skipEn) || guidance.skipEn.length !== route.steps.length) errors.push(`后期路线/${route.id} 英文跳过说明数量不匹配`);
+  if (!guidance.tools || !guidance.toolsEn) errors.push(`后期路线/${route.id} 缺少工具链说明`);
+});
 count(D.spectralTypes, 7, '光谱型'); count(D.doubleStars, 8, '双星'); count(D.variableStars, 5, '变星');
 count(D.deepSkyObjects, 15, '深空速查'); count(D.planets, 11, '行星与矮行星'); count(D.postprocessingRoutes, 6, '后期路线'); count(D.fieldCourses, 3, '实测课程');
 count(D.lunarFeatures, 8, '月面目标'); count(D.galileanMoons, 4, '伽利略卫星');
