@@ -145,6 +145,14 @@ test('星座卡使用 64×64 内联缩略图', () => {
   assert.match(data, /stars:\s*\[/);
 });
 
+test('猎户座同一星区多天体对照已接线', () => {
+  assert.match(index, /id="orion-atlas"/);
+  assert.match(index, /id="orion-svg"/);
+  assert.match(index, /<script src="js\/orion-atlas.js" defer><\/script>/);
+  assert.match(read('app.js'), /LIZZ_ORION/);
+  assert.match(read('js/orion-atlas.js'), /Trapezium/);
+});
+
 test('后期拉伸/降噪示意已接线并标注模拟', () => {
   assert.match(index, /id="postprocess-canvas"/);
   assert.match(index, /id="postprocess-stretch"/);

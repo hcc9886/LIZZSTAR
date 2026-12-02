@@ -1848,3 +1848,29 @@ input[type="range"] { --range-track: #3c2d50; }
 .checkline input { accent-color: var(--gold); }
 .postprocess-demo-card .fine-print { margin: 10px 4px 0; }
 @media (max-width: 760px) { .postprocess-demo-head { align-items: flex-start; flex-direction: column; } .postprocess-demo-head p { text-align: left; } .postprocess-demo-controls { grid-template-columns: 1fr; } }
+
+/* Orion multi-type atlas */
+.orion-atlas { margin-top: 64px; }
+.orion-atlas-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(260px, 1fr); gap: 18px; align-items: start; }
+.orion-map { padding: 16px; border: 1px solid var(--line); border-radius: 18px; background: radial-gradient(circle at 50% 45%, #171a33, #080a16); }
+.orion-filters { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 10px; }
+.orion-filter { padding: 6px 11px; border: 1px solid var(--line); border-radius: 100px; background: rgba(10,14,26,.6); color: var(--muted); font-size: 10px; }
+.orion-filter:hover, .orion-filter.active { border-color: var(--gold-dark); color: var(--gold-light); background: rgba(230,188,121,.1); }
+#orion-svg { display: block; width: 100%; height: auto; aspect-ratio: 5 / 3; }
+.orion-lines line { stroke: rgba(122, 139, 170, .55); stroke-width: .35; }
+.orion-stars circle { fill: #dbe7ff; }
+.orion-marker circle { fill: currentColor; opacity: .9; }
+.orion-marker text { fill: currentColor; font-size: 2.2px; letter-spacing: .02em; }
+.orion-marker.bright { color: #ffd9a0; }
+.orion-marker.multiple { color: #b9ade8; }
+.orion-marker.nebula { color: #e0a6a0; }
+.orion-marker.cluster { color: #9fd3c7; }
+#orion-svg[data-active="bright"] .orion-marker:not(.bright),
+#orion-svg[data-active="multiple"] .orion-marker:not(.multiple),
+#orion-svg[data-active="nebula"] .orion-marker:not(.nebula),
+#orion-svg[data-active="cluster"] .orion-marker:not(.cluster) { opacity: .12; }
+.orion-notes { display: grid; gap: 10px; }
+.orion-note { padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: rgba(14, 18, 32, .6); }
+.orion-note span { color: var(--gold); font-size: 10px; letter-spacing: .08em; }
+.orion-note p { margin: 6px 0 0; color: var(--muted); font-size: 12px; line-height: 1.8; }
+@media (max-width: 860px) { .orion-atlas-layout { grid-template-columns: 1fr; } .orion-atlas { margin-top: 48px; } }

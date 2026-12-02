@@ -216,6 +216,8 @@ if (!index.includes('<script src="js/games.js" defer></script>')) errors.push('�
 if (!index.includes('<script src="js/cosmos.js" defer></script>')) errors.push('尺度模块脚本未接入 index.html');
 if (!index.includes('<script src="js/ancient-observatory.js" defer></script>')) errors.push('钦天监模块脚本未接入 index.html');
 if (!index.includes('<script src="js/postprocess-demo.js" defer></script>')) errors.push('后期示意脚本未接入 index.html');
+if (!index.includes('<script src="js/orion-atlas.js" defer></script>')) errors.push('猎户座对照脚本未接入 index.html');
+if (!index.includes('id="orion-atlas"')) errors.push('猎户座对照容器缺失');
 if (!index.includes('id="postprocess-canvas"')) errors.push('后期示意画布缺失');
 if (!index.includes('id="ancient-observatory"')) errors.push('钦天监容器缺失');
 if (!index.includes('id="games-grid"')) errors.push('星空游戏容器缺失');
@@ -255,7 +257,7 @@ const meta = context.window.LIZZSTAR_DATA?.meta || {};
 if (meta.name !== 'LIZZSTAR') errors.push('数据品牌不是 LIZZSTAR');
 if (meta.subtitle !== '每一颗星，都有来处，也都以不同的形式熠熠生辉') errors.push('指定浪漫副标题被改动');
 if (!(meta.version >= 3)) errors.push('数据版本未更新');
-const publicSources = ['index.html', 'app.js', 'styles.css', 'data.js', 'js/core.js', 'js/astro.js', 'js/schema.js', 'js/store.js', 'js/canvas-utils.js', 'js/ephemeris.js', 'js/celestial-guide.js', 'js/photo-planner.js', 'js/photo-workflow.js', 'js/almanac.js', 'js/sky-tools.js', 'js/sky-map.js', 'js/recognition-lab.js', 'js/field-tools.js', 'js/field-courses.js', 'js/observing-kit.js', 'js/labs.js', 'js/games.js', 'js/cosmos.js', 'js/ancient-observatory.js', 'js/postprocess-demo.js', ...dataFiles.map(name => `data/${name}.js`)];
+const publicSources = ['index.html', 'app.js', 'styles.css', 'data.js', 'js/core.js', 'js/astro.js', 'js/schema.js', 'js/store.js', 'js/canvas-utils.js', 'js/ephemeris.js', 'js/celestial-guide.js', 'js/photo-planner.js', 'js/photo-workflow.js', 'js/almanac.js', 'js/sky-tools.js', 'js/sky-map.js', 'js/recognition-lab.js', 'js/field-tools.js', 'js/field-courses.js', 'js/observing-kit.js', 'js/labs.js', 'js/games.js', 'js/cosmos.js', 'js/ancient-observatory.js', 'js/postprocess-demo.js', 'js/orion-atlas.js', ...dataFiles.map(name => `data/${name}.js`)];
 publicSources.forEach(file => {
   const source = fs.readFileSync(path.join(root, file), 'utf8');
   if (/trae-api-cn|text_to_image/i.test(source)) errors.push(`${file} 仍含远程生成图`);
