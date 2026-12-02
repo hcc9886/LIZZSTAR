@@ -194,11 +194,11 @@ test('尺度可视化与常见误解卡已接线', () => {
   assert.match(read('app.js'), /LIZZ_COSMOS/);
 });
 
-test('星空游戏专区包含五款可玩且有本机记录', () => {
+test('星空游戏专区包含每日一题与五款游戏', () => {
   assert.match(index, /id="games-grid"/);
   assert.match(index, /<script src="js\/games.js" defer><\/script>/);
   const games = read('js/games.js');
-  ['const-option', 'bridge-step', 'evo-step', 'culture-option', 'plan-answer'].forEach(action => assert.match(games, new RegExp(action)));
+  ['daily-option', 'const-option', 'bridge-step', 'evo-step', 'culture-option', 'plan-answer'].forEach(action => assert.match(games, new RegExp(action)));
   assert.match(games, /lizzstar-games/);
   assert.match(games, /不是能力认证/);
   assert.match(read('js/schema.js'), /games: 200/);

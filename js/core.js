@@ -166,7 +166,7 @@ window.LIZZ = (() => {
     '分类可能重叠：猎户座四边形（Trapezium）既是年轻疏散星团，也包含多星系统；M42 星云与它们位于同一区域。视觉为教学示意，不是真实照片或精确天图。': 'Classifications overlap: the Trapezium is both a young open cluster and a multiple system, and M42 lies in the same region. Visuals are teaching schematics, not photographs or precise charts.',
     '示意模拟，不是真实照片或真实处理结果；拉伸会同时放大星云、噪点与光晕，降噪也会抹去暗弱细节。': 'A simulated demonstration, not a real photograph or processing result. Stretching amplifies nebula, noise and halos together; denoising can erase faint detail.',
     '传统星占把天象与人事相连，是历史政治与礼制的一部分；现代天文学不认为恒星、行星或彗星会预示个人命运。请把这里当作历史想象与科学对照，而不是现实决策依据。': 'Traditional astrology linked sky signs to human affairs as part of historical politics and ritual. Modern astronomy does not hold that stars, planets or comets foretell personal destiny. Treat this as historical imagination and a scientific contrast, not a basis for real decisions.',
-    '五个小游戏绑定已有课程节点，键盘可完成；结果只保存在本机，不自动升级护照，也不是能力认证。': 'Five small games tied to existing course nodes, playable by keyboard. Results stay on this device, never auto-upgrade the passport, and are not certification.',
+    '每日一题与五款小游戏绑定已有课程节点，键盘可完成；结果只保存在本机，不自动升级护照，也不是能力认证。': 'A daily question plus five small games tied to existing course nodes, playable by keyboard. Results stay on this device, never auto-upgrade the passport, and are not certification.',
     '跳过会怎样': 'If skipped', '软件无关工具链': 'Software-agnostic toolchain',
     '同时给出 500 法则、简化 NPF 与赤纬修正 NPF。赤纬越低，星星移动越快，所需曝光越短。': 'Shows the 500 rule, simplified NPF and declination-corrected NPF together. Lower declination means faster apparent motion and a shorter exposure.',
     '星名辞典': 'Star-name lexicon', '四季方位速查': 'Seasonal position quick guide',

@@ -13,8 +13,101 @@ window.LIZZ_GAMES = (() => {
     bridge: { started: false, startedAt: 0, selected: [], result: null, elapsed: 0 },
     evolution: { round: 0, selected: [], result: null },
     culture: { index: 0, score: 0, answered: null },
-    plan: { scenarioIndex: 0, answers: {}, submitted: false, score: 0 }
+    plan: { scenarioIndex: 0, answers: {}, submitted: false, score: 0 },
+    daily: { answered: null }
   };
+
+  const DAILY = [
+    {
+      q: ['北极星是夜空中最亮的星。', 'Polaris is the brightest star in the night sky.'],
+      options: [['正确', 'True'], ['错误', 'False'], ['只有冬天正确', 'Only in winter']],
+      answer: 1,
+      explain: ['天狼星更亮；北极星约 2 等，重要性来自靠近北天极。', 'Sirius is brighter; Polaris is about magnitude 2 and matters because it lies near the pole.']
+    },
+    {
+      q: ['月相变化的主要原因是？', 'What mainly causes Moon phases?'],
+      options: [['地球影子落在月面', 'Earth’s shadow on the Moon'], ['太阳照亮月球可见半球的角度变化', 'The changing angle of the Sun-lit hemisphere'], ['月球自转速度变化', 'Changes in the Moon’s rotation']],
+      answer: 1,
+      explain: ['月相来自日—月—地几何；地球影子造成的是月食。', 'Phases come from Sun–Moon–Earth geometry; Earth’s shadow causes lunar eclipses.']
+    },
+    {
+      q: ['猎户座腰带通常有几颗醒目亮星？', 'How many bright stars usually form Orion’s Belt?'],
+      options: [['2 颗', '2'], ['3 颗', '3'], ['5 颗', '5']],
+      answer: 1,
+      explain: ['参宿一、参宿二、参宿三三颗星排成腰带。', 'Alnitak, Alnilam and Mintaka form the Belt.']
+    },
+    {
+      q: ['1 AU 表示什么？', 'What does 1 AU mean?'],
+      options: [['日地平均距离', 'Average Earth–Sun distance'], ['光一年走的距离', 'Distance light travels in a year'], ['地月平均距离', 'Average Earth–Moon distance']],
+      answer: 0,
+      explain: ['1 AU 约 1.496 亿公里；光年约 9.46 万亿公里。', '1 AU is about 149.6 million km; a light-year is about 9.46 trillion km.']
+    },
+    {
+      q: ['OBAFGKM 光谱型中，表面温度最高的是？', 'In OBAFGKM, which spectral type is hottest?'],
+      options: [['O 型', 'Type O'], ['G 型', 'Type G'], ['M 型', 'Type M']],
+      answer: 0,
+      explain: ['O 型温度最高、偏蓝；M 型温度较低、偏红。', 'Type O is hottest and blue; type M is cooler and red.']
+    },
+    {
+      q: ['北斗七星属于哪个星座？', 'The Big Dipper belongs to which constellation?'],
+      options: [['大熊座', 'Ursa Major'], ['小熊座', 'Ursa Minor'], ['天龙座', 'Draco']],
+      answer: 0,
+      explain: ['北斗是大熊座内的星群（asterism），并非独立星座。', 'The Dipper is an asterism inside Ursa Major, not a separate constellation.']
+    },
+    {
+      q: ['英仙座流星雨的母体通常是？', 'What is the usual parent body of the Perseids?'],
+      options: [['斯威夫特—塔特尔彗星', 'Comet Swift–Tuttle'], ['哈雷彗星', 'Comet Halley'], ['小行星带', 'The asteroid belt']],
+      answer: 0,
+      explain: ['地球穿过斯威夫特—塔特尔彗星留下的尘埃带，形成英仙座流星雨。', 'Earth crosses dust left by Comet Swift–Tuttle, producing the Perseids.']
+    },
+    {
+      q: ['月全食发生时，正确的几何关系是？', 'Which geometry produces a total lunar eclipse?'],
+      options: [['日—地—月接近共线，地球影子落到月面', 'Sun–Earth–Moon near alignment, with Earth’s shadow on the Moon'], ['日—月—地共线，月球影子落到地球', 'Sun–Moon–Earth alignment, with the Moon’s shadow on Earth'], ['太阳被云遮住', 'Clouds covering the Sun']],
+      answer: 0,
+      explain: ['月全食是地球影子落到月面；日—月—地共线且月影落地则是日食。', 'A lunar eclipse puts Earth’s shadow on the Moon; Sun–Moon–Earth alignment with the Moon’s shadow on Earth is a solar eclipse.']
+    }
+  ];
+
+  function todayKey() {
+    const date = new Date();
+    date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
+    return date.toISOString().slice(0, 10);
+  }
+
+  function dailyIndex(dateKey = todayKey()) {
+    let hash = 0;
+    for (const char of String(dateKey)) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+    return hash % DAILY.length;
+  }
+
+  function dailyStreak(records, dateKey = todayKey()) {
+    const dates = new Set((records || []).filter(item => item.game === 'daily').map(item => String(item.id).replace('daily-', '')));
+    let streak = 0;
+    const cursor = new Date(`${dateKey}T00:00:00Z`);
+    while (dates.has(cursor.toISOString().slice(0, 10))) {
+      streak += 1;
+      cursor.setUTCDate(cursor.getUTCDate() - 1);
+    }
+    return streak;
+  }
+
+  function renderDaily() {
+    const key = todayKey();
+    const item = DAILY[dailyIndex(key)];
+    const answered = state.daily.answered;
+    const records = LIZZ.readStore('lizzstar-games', []);
+    const completed = records.some(record => record.id === `daily-${key}`);
+    const streak = dailyStreak(records, key);
+    const options = item.options.map((option, index) => {
+      const chosen = answered === index;
+      const cls = completed || answered !== null ? index === item.answer ? 'is-correct' : chosen ? 'is-wrong' : '' : '';
+      return `<button class="game-option ${cls}" type="button" data-game-act="daily-option" data-value="${index}" ${completed || answered !== null ? 'disabled' : ''}>${esc(choose(...option))}</button>`;
+    }).join('');
+    const feedback = completed || answered !== null
+      ? `<div class="game-feedback ${(completed || answered === item.answer) ? 'is-good' : 'is-bad'}"><strong>${(completed || answered === item.answer) ? choose('答对了', 'Correct') : choose('再看看', 'Not quite')}</strong><p>${esc(choose(...item.explain))}</p>${completed ? `<p class="fine-print">${choose('今天已经完成，明天再来。', 'Completed for today; come back tomorrow.')}</p>` : ''}</div>`
+      : '';
+    return `<div class="game-stage"><div class="game-question">${esc(choose(...item.q))}</div><div class="game-options">${options}</div>${feedback}</div><p class="game-progress">${choose('连续完成', 'Streak')} ${streak} ${choose('天', 'days')}`;
+  }
 
   const BRIDGE = {
     steps: [
@@ -285,7 +378,8 @@ window.LIZZ_GAMES = (() => {
     const container = $('games-grid');
     if (!container || !DATA) return;
     if (!state.constellation.questions.length) state.constellation.questions = constellationQuestions();
-    container.innerHTML = `<article class="game-card" aria-labelledby="game-constellation-title"><header><span>G1 · ${choose('识别', 'Identify')}</span><h3 id="game-constellation-title">${choose('猜星座', 'Guess the constellation')}</h3><p>${choose('绑定 88 星座目录 · 只看星点，选出星座；答题后显示辅助连线。', 'Bound to the 88-constellation catalogue: read the unlabelled stars, choose a name, then reveal the aid lines.')}</p></header>${renderConstellation()}${gameFooter('constellation')}</article>
+    container.innerHTML = `<article class="game-card" aria-labelledby="game-daily-title"><header><span>G21 · ${choose('每日', 'Daily')}</span><h3 id="game-daily-title">${choose('每日一题', 'Daily question')}</h3><p>${choose('绑定全部课程节点 · 按本地日期轮换，同一天题目相同；连续完成记录本机。', 'Bound to all course nodes: one question per local day, with a local streak.')}</p></header>${renderDaily()}${gameFooter('daily')}</article>
+    <article class="game-card" aria-labelledby="game-constellation-title"><header><span>G1 · ${choose('识别', 'Identify')}</span><h3 id="game-constellation-title">${choose('猜星座', 'Guess the constellation')}</h3><p>${choose('绑定 88 星座目录 · 只看星点，选出星座；答题后显示辅助连线。', 'Bound to the 88-constellation catalogue: read the unlabelled stars, choose a name, then reveal the aid lines.')}</p></header>${renderConstellation()}${gameFooter('constellation')}</article>
     <article class="game-card" aria-labelledby="game-bridge-title"><header><span>G5 · ${choose('定位', 'Locate')}</span><h3 id="game-bridge-title">${choose('星桥计时', 'Star-bridge timer')}</h3><p>${choose('绑定四季认星 · 按顺序排列寻北步骤，计时自测。', 'Bound to seasonal recognition: order the steps for finding north and time yourself.')}</p></header>${renderBridge()}${gameFooter('bridge')}</article>
     <article class="game-card" aria-labelledby="game-evolution-title"><header><span>G11 · ${choose('解释', 'Explain')}</span><h3 id="game-evolution-title">${choose('恒星演化排序', 'Stellar evolution order')}</h3><p>${choose('绑定恒星演化实验 · 区分太阳质量与大质量恒星的结局。', 'Bound to the stellar-evolution lab: separate Sun-like and massive-star outcomes.')}</p></header>${renderEvolution()}${gameFooter('evolution')}</article>
     <article class="game-card" aria-labelledby="game-culture-title"><header><span>G14 · ${choose('科学标注', 'Science literacy')}</span><h3 id="game-culture-title">${choose('科学还是文化', 'Science or culture?')}</h3><p>${choose('绑定中国星官与科学标注 · 判断一句话属于科学事实、文化叙事还是常见误解。', 'Bound to Chinese asterisms and science labelling: classify a statement as scientific fact, cultural narrative or misconception.')}</p></header>${renderCulture()}${gameFooter('culture')}</article>
@@ -323,7 +417,20 @@ window.LIZZ_GAMES = (() => {
       const button = event.target.closest('[data-game-act]');
       if (!button) return;
       const act = button.dataset.gameAct;
-      if (act === 'const-option') {
+      if (act === 'daily-option') {
+        const key = todayKey();
+        if (state.daily.answered !== null) return;
+        const item = DAILY[dailyIndex(key)];
+        const value = Number(button.dataset.value);
+        state.daily.answered = value;
+        if (value === item.answer) {
+          const records = LIZZ.readStore('lizzstar-games', []);
+          if (!records.some(record => record.id === `daily-${key}`)) {
+            LIZZ.writeStore('lizzstar-games', [{ id: `daily-${key}`, game: 'daily', score: 1, total: 1, date: new Date().toISOString(), detail: key }, ...records].slice(0, 200));
+          }
+        }
+        render();
+      } else if (act === 'const-option') {
         const game = state.constellation;
         game.answered = button.dataset.value;
         if (game.answered === game.questions[game.index].item.id) game.score += 1;
@@ -412,5 +519,7 @@ window.LIZZ_GAMES = (() => {
     render();
   }
 
-  return { init, render };
+  const api = { init, render, dailyIndex, dailyStreak, daily: DAILY };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  return api;
 })();
