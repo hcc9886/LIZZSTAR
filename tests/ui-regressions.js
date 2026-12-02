@@ -145,6 +145,13 @@ test('星座卡使用 64×64 内联缩略图', () => {
   assert.match(data, /stars:\s*\[/);
 });
 
+test('动效可降级且仅在用户交互时触发', () => {
+  assert.match(read('app.js'), /initValuePulse/);
+  assert.match(styles, /lab-value-pulse/);
+  assert.match(styles, /constellation-line-grow/);
+  assert.match(styles, /prefers-reduced-motion: reduce/);
+});
+
 test('摄影计划支持复盘与文本导出', () => {
   const workflow = read('js/photo-workflow.js');
   assert.match(workflow, /data-plan-review/);

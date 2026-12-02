@@ -1726,6 +1726,35 @@ let atlasTouchGuard = null;
     ['tonight', 'atlas', 'celestial', 'seasons', 'cultures', 'physics', 'learning', 'glossary', 'library', 'games', 'photography', 'observatory'].forEach(id => { const node = document.getElementById(id); if (node) observer.observe(node); });
   }
 
+  function initValuePulse() {
+    const stage = $('#physics');
+    if (!stage || typeof MutationObserver !== 'function') return;
+    const timers = new WeakMap();
+    const observer = new MutationObserver(records => {
+      if (LIZZ.motion.reduced()) return;
+      const targets = new Set();
+      records.forEach(record => {
+        const node = record.target.nodeType === 3 ? record.target.parentElement : record.target;
+        const value = node?.closest?.('.lab-metrics strong');
+        if (value) targets.add(value);
+      });
+      targets.forEach(value => {
+        clearTimeout(timers.get(value));
+        timers.set(value, setTimeout(() => {
+          if (LIZZ.motion.reduced()) return;
+          value.classList.remove('pulse');
+          void value.offsetWidth;
+          value.classList.add('pulse');
+          value.addEventListener('animationend', () => value.classList.remove('pulse'), { once: true });
+        }, 220));
+      });
+    });
+    observer.observe(stage, { subtree: true, characterData: true, childList: true });
+    LIZZ.motion.onMotionChange(() => {
+      if (LIZZ.motion.reduced()) stage.querySelectorAll('.lab-metrics strong.pulse').forEach(value => value.classList.remove('pulse'));
+    });
+  }
+
   function initialize() {
     LIZZ.initLanguage(); LIZZ_LABS.init(labRenderers); setupEvents(); renderAll();
     $('#observation-date').value = LIZZ.getLocalDate();
@@ -1740,7 +1769,7 @@ let atlasTouchGuard = null;
     LIZZ_ORION?.init?.();
     LIZZ_OBSERVING_KIT?.init?.();
     LIZZ_FIELD_COURSES?.init?.();
-    initStarCursor(); LIZZ.applyLanguage(LIZZ.language); handleRoute();
+    initStarCursor(); initValuePulse(); LIZZ.applyLanguage(LIZZ.language); handleRoute();
     const missing = ['stars', 'constellations', 'lessons', 'glossary', 'photographyGuides'].filter(key => !DATA[key].length);
     if (missing.length) setTimeout(() => toast(choose(`部分内容文件未能载入：${missing.join('、')}。其他板块仍可使用。`, `Some content files did not load: ${missing.join(', ')}. Other sections remain available.`)), 400);
   }

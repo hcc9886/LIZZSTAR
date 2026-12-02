@@ -1898,3 +1898,17 @@ input[type="range"] { --range-track: #3c2d50; }
 .plan-review label { display: grid; gap: 4px; color: var(--muted); font-size: 10px; }
 .plan-review textarea { resize: vertical; min-height: 52px; }
 .plan-actions { display: flex; flex-wrap: wrap; gap: 10px 16px; margin-top: 10px; }
+
+/* Meaningful, reduced-motion-aware effects */
+.constellation-thumb svg line { stroke-dasharray: 140; stroke-dashoffset: 0; }
+@keyframes constellation-line-grow { from { stroke-dashoffset: 140; opacity: .25; } to { stroke-dashoffset: 0; opacity: 1; } }
+@keyframes lab-value-pulse { 0% { transform: scale(1); } 40% { transform: scale(1.06); color: #fff3d8; } 100% { transform: scale(1); } }
+.lab-metrics strong.pulse { animation: lab-value-pulse .32s ease-out; }
+@media (prefers-reduced-motion: no-preference) {
+  .constellation-card:hover .constellation-thumb svg line,
+  .constellation-card:focus-visible .constellation-thumb svg line { animation: constellation-line-grow .38s ease-out both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lab-metrics strong.pulse { animation: none; }
+  .constellation-thumb svg line { stroke-dasharray: none; }
+}
