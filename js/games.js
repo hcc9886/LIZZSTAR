@@ -12,7 +12,8 @@ window.LIZZ_GAMES = (() => {
     constellation: { questions: [], index: 0, score: 0, answered: null, optionOrder: [] },
     bridge: { started: false, startedAt: 0, selected: [], result: null, elapsed: 0 },
     evolution: { round: 0, selected: [], result: null },
-    culture: { index: 0, score: 0, answered: null }
+    culture: { index: 0, score: 0, answered: null },
+    plan: { scenarioIndex: 0, answers: {}, submitted: false, score: 0 }
   };
 
   const BRIDGE = {
@@ -56,6 +57,111 @@ window.LIZZ_GAMES = (() => {
     ['science', ['科学事实', 'Scientific fact']],
     ['culture', ['文化叙事', 'Cultural narrative']],
     ['misconception', ['常见误解', 'Common misconception']]
+  ];
+
+  const PLAN = [
+    {
+      id: 'perseids',
+      title: ['英仙座流星雨拍摄计划', 'Perseids shooting plan'],
+      context: ['2026-08-12 夜间 · 郊外 Bortle 4 · 新月约 0% 受光', 'Night of 2026-08-12 · rural Bortle 4 · new Moon, about 0% illuminated'],
+      questions: [
+        {
+          q: ['最合适的拍摄时段？', 'Best shooting window?'],
+          options: [
+            ['整夜守候，辐射点升高后更佳', 'All night; better once the radiant climbs'],
+            ['只在日落后 10 分钟内', 'Only within 10 minutes after sunset'],
+            ['正午前后', 'Around local noon'],
+            ['等月亮升起后再拍', 'Wait until the Moon rises']
+          ],
+          answer: 0,
+          explain: ['英仙座辐射点后半夜升高，新月无月光干扰；整夜守候能覆盖更多流星。', 'The Perseid radiant climbs after midnight and the new Moon leaves dark skies; a full night covers more meteors.']
+        },
+        {
+          q: ['器材与拍摄方式？', 'Equipment and capture method?'],
+          options: [
+            ['广角大光圈 + 三脚架 + 间隔快门', 'Wide fast lens + tripod + interval shutter'],
+            ['长焦只拍一颗流星特写', 'Telephoto for a single meteor close-up'],
+            ['手持手机不固定', 'Handheld phone without support'],
+            ['高倍望远镜目视', 'High-power telescope visual only']
+          ],
+          answer: 0,
+          explain: ['流星随机出现，广角能覆盖更大天区；三脚架与间隔快门保证连续记录。', 'Meteors appear randomly; a wide field covers more sky, while a tripod and interval shutter keep recording continuously.']
+        },
+        {
+          q: ['起始参数的合理方向？', 'Reasonable starting settings?'],
+          options: [
+            ['f/2.8、ISO 3200、15–20 秒连拍后筛选', 'f/2.8, ISO 3200, 15–20 s frames, then select'],
+            ['f/16、ISO 100、1/1000 秒', 'f/16, ISO 100, 1/1000 s'],
+            ['f/1.4、ISO 100、1 秒', 'f/1.4, ISO 100, 1 s'],
+            ['自动模式 + 闪光灯', 'Auto mode with flash']
+          ],
+          answer: 0,
+          explain: ['大光圈与较高 ISO 提高捕捉暗弱流星的机会；15–20 秒兼顾星点与流星，实际需试拍调整。', 'A fast aperture and higher ISO improve the chance of catching faint meteors; 15–20 s balances stars and meteors and needs test frames.']
+        },
+        {
+          q: ['对月相与条件的判断？', 'Assessment of Moon and conditions?'],
+          options: [
+            ['新月约 0% 受光，是近年很好的条件', 'New Moon at about 0%, an excellent year'],
+            ['满月最有利', 'Full Moon is best'],
+            ['月光很强，必须缩短曝光', 'Strong moonlight requires shorter exposures'],
+            ['月相无关，可以忽略', 'Moon phase is irrelevant']
+          ],
+          answer: 0,
+          explain: ['2026 年英仙座极大接近新月，月光干扰很小；仍需现场天气、云量与光害判断。', 'The 2026 Perseid maximum is near new Moon, so moonlight interference is small; local weather, cloud and skyglow still matter.']
+        }
+      ]
+    },
+    {
+      id: 'lunar-eclipse',
+      title: ['月全食记录计划', 'Total lunar eclipse plan'],
+      context: ['2026-03-03 傍晚 · 中国东部 · 月出后可见', 'Evening of 2026-03-03 · eastern China · visible after moonrise'],
+      questions: [
+        {
+          q: ['何时到场更稳妥？', 'When should you be set up?'],
+          options: [
+            ['初亏前到位，覆盖食既到复圆', 'Before first contact, covering totality through last contact'],
+            ['食甚前 5 分钟才到', 'Five minutes before greatest eclipse'],
+            ['正午', 'Local noon'],
+            ['月落之后', 'After moonset']
+          ],
+          answer: 0,
+          explain: ['北京时间初亏约 17:50、食既 19:04、食甚 19:33、复圆 21:17；提前到场可校准构图与曝光。', 'China Standard Time: partial begins about 17:50, totality 19:04, greatest 19:33, last contact 21:17. Arrive early to frame and test exposures.']
+        },
+        {
+          q: ['器材选择？', 'Equipment choice?'],
+          options: [
+            ['长焦 200–600 mm + 三脚架 + 间隔拍摄', '200–600 mm telephoto + tripod + interval shooting'],
+            ['超广角手持', 'Ultra-wide handheld'],
+            ['显微镜', 'Microscope'],
+            ['不用镜头', 'No lens']
+          ],
+          answer: 0,
+          explain: ['月面细节需要较长焦距和稳定支撑；间隔拍摄能记录食分变化。', 'Lunar detail needs a longer focal length and stable support; interval shooting records the changing umbra.']
+        },
+        {
+          q: ['全食阶段曝光怎么处理？', 'How should exposure change during totality?'],
+          options: [
+            ['按亮度分支试拍并适当延长', 'Bracket by brightness and lengthen exposures'],
+            ['始终用白天参数', 'Keep daytime settings'],
+            ['最大光圈 + 闪光灯', 'Maximum aperture with flash'],
+            ['完全不调整', 'Never adjust']
+          ],
+          answer: 0,
+          explain: ['全食阶段月亮明显变暗，需要更长曝光或更高 ISO；应以直方图与高光保护为准试拍。', 'Totality is much darker and needs longer exposures or higher ISO; bracket using the histogram while protecting highlights.']
+        },
+        {
+          q: ['可见性边界怎么理解？', 'How should visibility be understood?'],
+          options: [
+            ['中国大部分地区月出后可见，西部可能错过初亏，以当地月出为准', 'Most of China can see it after moonrise; western regions may miss first contact'],
+            ['全国同时可见全过程', 'All China sees the whole eclipse simultaneously'],
+            ['不需要考虑月出', 'Moonrise does not matter'],
+            ['月食不能用相机拍', 'Lunar eclipses cannot be photographed']
+          ],
+          answer: 0,
+          explain: ['月食可见性取决于当地月出时间与天气；西部月出较晚，可能错过初亏，不能一概而论。', 'Visibility depends on local moonrise and weather; western regions may miss first contact, so no single claim fits everywhere.']
+        }
+      ]
+    }
   ];
 
   function bestFor(game) {
@@ -154,6 +260,27 @@ window.LIZZ_GAMES = (() => {
     return `<div class="game-stage"><p class="game-question">${esc(choose(item.zh, item.en))}</p><div class="game-options">${options}</div>${answered ? `<div class="game-feedback ${answered === item.type ? 'is-good' : 'is-bad'}"><strong>${answered === item.type ? choose('判断正确', 'Correct') : choose('判断有误', 'Not quite')}</strong><p>${esc(choose(...item.explain))}</p><a class="text-button" href="${item.link}">${esc(choose(...item.linkLabel))} ↗</a><button class="button button-ghost" type="button" data-game-act="culture-next">${game.index + 1 >= CULTURE.length ? choose('重新开始', 'Start over') : choose('下一题', 'Next statement')}</button></div>` : ''}</div><p class="game-progress">${choose('进度', 'Progress')} ${game.index + 1} / ${CULTURE.length} · ${choose('得分', 'Score')} ${game.score}`;
   }
 
+  function renderPlan() {
+    const game = state.plan;
+    const scenario = PLAN[game.scenarioIndex];
+    const submitted = game.submitted;
+    const questions = scenario.questions.map((question, questionIndex) => {
+      const selected = game.answers[questionIndex];
+      const correct = question.answer;
+      const options = question.options.map((option, optionIndex) => {
+        const chosen = selected === optionIndex;
+        const cls = submitted ? (optionIndex === correct ? 'is-correct' : chosen ? 'is-wrong' : '') : chosen ? 'is-selected' : '';
+        return `<button class="game-option ${cls}" type="button" data-game-act="plan-answer" data-q="${questionIndex}" data-value="${optionIndex}" ${submitted ? 'disabled' : ''}>${esc(choose(...option))}</button>`;
+      }).join('');
+      const feedback = submitted
+        ? `<p class="game-explain ${selected === correct ? 'is-good' : 'is-bad'}">${selected === correct ? choose('正确', 'Correct') : `${choose('应选', 'Correct answer')}：${esc(choose(...question.options[correct]))}`} · ${esc(choose(...question.explain))}</p>`
+        : '';
+      return `<fieldset class="game-quiz"><legend>${questionIndex + 1}. ${esc(choose(...question.q))}</legend><div class="game-options">${options}</div>${feedback}</fieldset>`;
+    }).join('');
+    const answered = Object.keys(game.answers).length === scenario.questions.length;
+    return `<div class="game-stage"><p class="game-instruction">${esc(choose(...scenario.context))}</p>${questions}<div class="game-toolbar"><button class="button button-ghost" type="button" data-game-act="plan-reset">${choose('重新作答', 'Reset answers')}</button><button class="button button-primary" type="button" data-game-act="plan-submit" ${answered && !submitted ? '' : 'disabled'}>${choose('提交计划', 'Submit plan')}</button><button class="button button-ghost" type="button" data-game-act="plan-switch">${choose('换个场景', 'Switch scenario')}</button></div>${submitted ? `<div class="game-feedback ${game.score === scenario.questions.length ? 'is-good' : 'is-bad'}"><strong>${choose(`得分 ${game.score} / ${scenario.questions.length}`, `Score ${game.score} / ${scenario.questions.length}`)}</strong><p>${choose('计划的每一环都需要现场复核：天气、月出、光害、器材与安全。这里只检查决策顺序。', 'Every step still needs on-site checking: weather, moonrise, skyglow, equipment and safety. This only checks the decision order.')}</p></div>` : ''}</div>`;
+  }
+
   function render() {
     const container = $('games-grid');
     if (!container || !DATA) return;
@@ -161,7 +288,8 @@ window.LIZZ_GAMES = (() => {
     container.innerHTML = `<article class="game-card" aria-labelledby="game-constellation-title"><header><span>G1 · ${choose('识别', 'Identify')}</span><h3 id="game-constellation-title">${choose('猜星座', 'Guess the constellation')}</h3><p>${choose('绑定 88 星座目录 · 只看星点，选出星座；答题后显示辅助连线。', 'Bound to the 88-constellation catalogue: read the unlabelled stars, choose a name, then reveal the aid lines.')}</p></header>${renderConstellation()}${gameFooter('constellation')}</article>
     <article class="game-card" aria-labelledby="game-bridge-title"><header><span>G5 · ${choose('定位', 'Locate')}</span><h3 id="game-bridge-title">${choose('星桥计时', 'Star-bridge timer')}</h3><p>${choose('绑定四季认星 · 按顺序排列寻北步骤，计时自测。', 'Bound to seasonal recognition: order the steps for finding north and time yourself.')}</p></header>${renderBridge()}${gameFooter('bridge')}</article>
     <article class="game-card" aria-labelledby="game-evolution-title"><header><span>G11 · ${choose('解释', 'Explain')}</span><h3 id="game-evolution-title">${choose('恒星演化排序', 'Stellar evolution order')}</h3><p>${choose('绑定恒星演化实验 · 区分太阳质量与大质量恒星的结局。', 'Bound to the stellar-evolution lab: separate Sun-like and massive-star outcomes.')}</p></header>${renderEvolution()}${gameFooter('evolution')}</article>
-    <article class="game-card" aria-labelledby="game-culture-title"><header><span>G14 · ${choose('科学标注', 'Science literacy')}</span><h3 id="game-culture-title">${choose('科学还是文化', 'Science or culture?')}</h3><p>${choose('绑定中国星官与科学标注 · 判断一句话属于科学事实、文化叙事还是常见误解。', 'Bound to Chinese asterisms and science labelling: classify a statement as scientific fact, cultural narrative or misconception.')}</p></header>${renderCulture()}${gameFooter('culture')}</article>`;
+    <article class="game-card" aria-labelledby="game-culture-title"><header><span>G14 · ${choose('科学标注', 'Science literacy')}</span><h3 id="game-culture-title">${choose('科学还是文化', 'Science or culture?')}</h3><p>${choose('绑定中国星官与科学标注 · 判断一句话属于科学事实、文化叙事还是常见误解。', 'Bound to Chinese asterisms and science labelling: classify a statement as scientific fact, cultural narrative or misconception.')}</p></header>${renderCulture()}${gameFooter('culture')}</article>
+    <article class="game-card" aria-labelledby="game-plan-title"><header><span>G17 · ${choose('迁移', 'Transfer')}</span><h3 id="game-plan-title">${choose('观测计划挑战', 'Observing-plan challenge')}</h3><p>${choose('绑定摄影学院与天历 · 为真实场景选择时间、器材、参数与可见性判断。', 'Bound to the photography academy and almanac: choose timing, equipment, settings and visibility for real scenarios.')}</p></header>${renderPlan()}${gameFooter('plan')}</article>`;
     updateBridgeClock();
   }
 
@@ -238,6 +366,26 @@ window.LIZZ_GAMES = (() => {
         state.evolution.round = (state.evolution.round + 1) % EVOLUTION.length;
         state.evolution.selected = [];
         state.evolution.result = null;
+        render();
+      } else if (act === 'plan-answer') {
+        if (state.plan.submitted) return;
+        state.plan.answers[Number(button.dataset.q)] = Number(button.dataset.value);
+        render();
+      } else if (act === 'plan-submit') {
+        const scenario = PLAN[state.plan.scenarioIndex];
+        if (state.plan.submitted || Object.keys(state.plan.answers).length !== scenario.questions.length) return;
+        const score = scenario.questions.filter((question, index) => state.plan.answers[index] === question.answer).length;
+        state.plan.score = score;
+        state.plan.submitted = true;
+        saveResult('plan', score, scenario.questions.length, scenario.title[0]);
+        render();
+      } else if (act === 'plan-reset') {
+        state.plan.answers = {};
+        state.plan.submitted = false;
+        state.plan.score = 0;
+        render();
+      } else if (act === 'plan-switch') {
+        state.plan = { scenarioIndex: (state.plan.scenarioIndex + 1) % PLAN.length, answers: {}, submitted: false, score: 0 };
         render();
       } else if (act === 'culture-option') {
         const game = state.culture;

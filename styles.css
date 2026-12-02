@@ -1777,3 +1777,10 @@ input[type="range"] { --range-track: #3c2d50; }
 .game-footer small { color: var(--faint); font-size: 10px; }
 @media (max-width: 900px) { .games-grid { grid-template-columns: 1fr; } }
 @media (max-width: 620px) { .game-card { padding: 18px; } .game-options { grid-template-columns: 1fr; } .game-constellation-svg { height: 180px; } }
+
+.game-quiz { margin: 0 0 16px; padding: 0; border: 0; }
+.game-quiz legend { margin-bottom: 8px; color: var(--text); font-size: 12px; line-height: 1.6; }
+.game-option.is-selected { border-color: var(--gold-dark); background: rgba(230, 188, 121, .08); }
+.game-explain { margin: 8px 0 0; padding: 9px 11px; border-left: 2px solid var(--line-strong); color: var(--muted); font-size: 11px; line-height: 1.7; }
+.game-explain.is-good { border-color: #8fbf9f; }
+.game-explain.is-bad { border-color: #c98d80; }
